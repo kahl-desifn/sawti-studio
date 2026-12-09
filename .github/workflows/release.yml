@@ -1,0 +1,208 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to publish (e.g. v0.1.1)"
+        required: true
+        default: "v0.1.1"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: windows-${{ matrix.variant }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant:
+          - x64-cpu
+          - x64-vulkan
+    env:
+      # ggml-vulkan's nested ExternalProject writes deep paths; a short target
+      # dir keeps them under the Windows path limit.
+      CARGO_TARGET_DIR: C:\t
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # A manual run builds the tag it publishes, not whatever main happens to be.
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+
+      - name: Configure libclang
+        shell: pwsh
+        run: |
+          $llvm = 'C:\Program Files\LLVM\bin'
+          $libclang = Join-Path $llvm 'libclang.dll'
+          if (-not (Test-Path $libclang)) {
+            Write-Error "libclang.dll not found at $libclang"
+            exit 1
+          }
+          "LIBCLANG_PATH=$llvm" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          echo "cmake: $((Get-Command cmake).Source)"
+
+      - name: Install Vulkan SDK
+        if: matrix.variant == 'x64-vulkan'
+        shell: pwsh
+        run: |
+          # ggml-vulkan's CMake configure needs glslc, which only the full LunarG SDK
+          # ships (the header/loader components do not include the shader compiler).
+          choco install vulkan-sdk --no-progress -y
+          $sdk = Get-ChildItem 'C:\VulkanSDK' -Directory | Sort-Object Name -Descending | Select-Object -First 1
+          if (-not $sdk) { Write-Error 'Vulkan SDK not found after install'; exit 1 }
+          "VULKAN_SDK=$($sdk.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "$($sdk.FullName)\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          & "$($sdk.FullName)\Bin\glslc.exe" --version
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.variant }}
+
+      - name: Build studio
+        shell: pwsh
+        run: |
+          $features = "bin-scribble-server"
+          if ("${{ matrix.variant }}" -eq "x64-vulkan") { $features = "$features,vulkan" }
+          Write-Host "features: $features"
+          cargo build --release --locked --features "$features"
+
+      - name: Stage the single executable
+        shell: pwsh
+        run: |
+          # The studio is one file: server, web UI and first-run model download
+          # are all in it, so the release ships an .exe instead of a zip.
+          $name = if ("${{ matrix.variant }}" -eq "x64-vulkan") { "scribble-studio-vulkan.exe" } else { "scribble-studio.exe" }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "$env:CARGO_TARGET_DIR/release/scribble-server.exe" "dist/$name"
+          Get-ChildItem dist | Select-Object Name, Length
+
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: scribble-studio-${{ matrix.variant }}
+          path: dist/*.exe
+          if-no-files-found: error
+
+  linux:
+    name: linux-deb
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+
+      - name: Resolve version
+        shell: bash
+        run: |
+          tag="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
+          echo "VERSION=${tag#v}" >> "$GITHUB_ENV"
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-linux
+
+      - name: Build studio
+        run: cargo build --release --locked --features bin-scribble-server
+
+      - name: Package .deb
+        run: bash packaging/linux/build-deb.sh "$VERSION" target/release/scribble-server dist
+
+      - name: Smoke-test the packaged binary
+        run: |
+          dpkg-deb -x dist/*.deb /tmp/studio
+          /tmp/studio/usr/bin/scribble-studio --help
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: scribble-studio-linux-deb
+          path: dist/*.deb
+          if-no-files-found: error
+
+  publish:
+    name: publish release
+    needs:
+      - windows
+      - linux
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Write checksums
+        run: |
+          cd dist
+          sha256sum *.exe *.deb > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ls -la
+
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          name: scribble ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          draft: false
+          prerelease: false
+          files: |
+            dist/*.exe
+            dist/*.deb
+            dist/SHA256SUMS.txt
+          body: |
+            Local speech-to-text for audio and video. Everything runs on your machine.
+
+            ## Windows
+
+            Download `scribble-studio.exe` and double-click it.
+
+            - The first run downloads the Whisper model (about 1.6 GB) into a `models`
+              folder next to the exe, with a progress bar. Later runs start straight away.
+            - Your browser opens on http://127.0.0.1:8080. Keep the console window open
+              while you work; closing it stops the server.
+            - Nothing is installed, no admin rights, no PATH changes.
+            - `scribble-studio-vulkan.exe` is the same studio built with GPU (Vulkan)
+              acceleration. Use it if you have a supported graphics card. When in doubt,
+              use `scribble-studio.exe`.
+
+            Windows shows "unknown publisher" on first run because the exe is not
+            code-signed yet: choose "More info", then "Run anyway".
+
+            ## Linux (x86_64)
+
+            Download the `.deb` and install it:
+
+                sudo apt install ./scribble-studio_*_amd64.deb
+
+            Start "scribble studio" from your applications menu, or run
+            `scribble-studio`. The first run downloads the models into
+            `~/.local/share/scribble-studio/models`. To keep it running in the
+            background:
+
+                systemctl --user enable --now scribble-studio
+
+            ## Checksums
+
+            `SHA256SUMS.txt` holds the hash of every file above.
