@@ -1,0 +1,18 @@
+Package: scribble-studio
+Version: @VERSION@
+Architecture: amd64
+Maintainer: Khalil <khali.design@proton.me>
+Section: sound
+Priority: optional
+Depends: libc6 (>= 2.35), libgomp1, libstdc++6, ca-certificates
+Recommends: xdg-utils
+Homepage: https://github.com/kahl-desifn/scribble
+Description: Local speech-to-text studio for audio and video
+ scribble studio turns audio and video files into transcripts and
+ subtitles with Whisper, entirely on your machine.
+ .
+ It serves a small web UI on http://127.0.0.1:8080 and opens it in your
+ browser. The first run downloads the Whisper model (about 1.6 GB) into
+ ~/.local/share/scribble-studio/models; later runs start straight away.
+ .
+ Nothing is uploaded anywhere: transcription runs locally.
