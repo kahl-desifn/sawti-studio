@@ -58,6 +58,38 @@ if [ -f "$vad" ]; then
   rm -f "$vad_out"
 fi
 
+# The zero-cue report came from the server path with a pinned Arabic mode, not from the CLI, so the
+# server path is checked separately: a short Arabic clip must produce at least one cue.
+check_server_path() {
+  echo "server-path: checking a 12s Arabic clip through the server with lang_mode=arabic"
+  if ! cargo build --release --features bin-sawti-server >/dev/null 2>&1; then
+    echo "server-path: build failed"
+    exit 1
+  fi
+  ./target/release/sawti-server --models-dir "$models_dir" --port 8123 >/tmp/sawti-server.log 2>&1 &
+  local pid=$!
+  for _ in $(seq 1 90); do curl -sf http://127.0.0.1:8123/health >/dev/null && break; sleep 1; done
+  local job state cues
+  job=$(curl -s -F "file=@bench/fixtures/ar_fatiha.wav" -F "lang_mode=arabic" -F "model_key=ggml-tiny.bin" \
+    http://127.0.0.1:8123/api/jobs | python3 -c "import sys,json;print(json.load(sys.stdin).get('id',''))")
+  for _ in $(seq 1 180); do
+    state=$(curl -s "http://127.0.0.1:8123/api/jobs/$job" \
+      | python3 -c "import sys,json;print(json.load(sys.stdin).get('state',''))")
+    case "$state" in done|failed) break;; esac
+    sleep 1
+  done
+  cues=$(curl -s "http://127.0.0.1:8123/api/jobs/$job/cues" \
+    | python3 -c "import sys,json;print(len(json.load(sys.stdin).get('cues',[])))" 2>/dev/null || echo "?")
+  echo "server-path: state=$state cues=$cues"
+  kill "$pid" 2>/dev/null || true
+  if [ "$cues" = "?" ] || [ "${cues:-0}" -eq 0 ]; then
+    echo "server-path: FAILED, a 12s Arabic clip returned no cues"
+    exit 1
+  fi
+}
+
+check_server_path
+
 # One core vs all cores, so the thread scaling is visible next to the model table.
 if [ -f "$models_dir/ggml-small.bin" ]; then
   run_one ggml-small.bin bench/fixtures/jfk.wav bench/refs/en.txt en-1core "taskset -c 0"
