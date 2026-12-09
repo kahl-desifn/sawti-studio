@@ -44,7 +44,9 @@ run_one() {
 for model in "${models[@]}"; do
   run_one "$model" bench/fixtures/jfk.wav bench/refs/en.txt en ""
   run_one "$model" bench/fixtures/ar_fatiha.wav bench/refs/ar.txt ar ""
-  run_one "$model" bench/fixtures/ar_fatiha.wav bench/refs/ar.txt ar-vad "" --enable-vad
+  # VAD is on by default, so `ar` is the shipped path and `ar-no-vad` is the
+  # old CLI behaviour kept next to it for comparison.
+  run_one "$model" bench/fixtures/ar_fatiha.wav bench/refs/ar.txt ar-no-vad "" --no-vad
 done
 
 # One core vs all cores, so the thread scaling is visible next to the model table.

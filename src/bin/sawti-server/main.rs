@@ -868,7 +868,7 @@ async fn transcribe(
     let opts = Opts {
         model_key: query.model_key,
         enable_translate_to_english: query.translate_to_english.unwrap_or(false),
-        enable_voice_activity_detection: query.enable_vad.unwrap_or(false),
+        enable_voice_activity_detection: query.enable_vad.unwrap_or(true),
         language: query.language,
         language_mode,
         initial_prompt: query.prompt,

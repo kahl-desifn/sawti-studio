@@ -28,7 +28,7 @@ fn run() -> Result<()> {
     let opts = Opts {
         model_key: None,
         enable_translate_to_english: params.enable_translation_to_english,
-        enable_voice_activity_detection: params.enable_voice_activity_detection,
+        enable_voice_activity_detection: params.vad_enabled(),
         language: params.language.clone(),
         language_mode: params.lang_mode,
         initial_prompt: params.prompt.clone(),
@@ -156,9 +156,17 @@ struct Params {
     #[arg(long = "no-resegment", default_value_t = false)]
     pub no_resegment: bool,
 
-    /// Enable voice activity detection (VAD).
+    /// Enable voice activity detection (VAD). Kept for compatibility: VAD is on by default.
     #[arg(long = "enable-vad", default_value_t = false)]
     pub enable_voice_activity_detection: bool,
+
+    /// Disable voice activity detection. VAD is on by default, matching the server.
+    #[arg(
+        long = "no-vad",
+        default_value_t = false,
+        conflicts_with = "enable_voice_activity_detection"
+    )]
+    pub no_vad: bool,
 
     /// Translate speech to English.
     #[arg(
@@ -167,6 +175,13 @@ struct Params {
         default_value_t = false
     )]
     pub enable_translation_to_english: bool,
+}
+
+impl Params {
+    /// VAD is on by default so the CLI matches the server; `--no-vad` is the only way off.
+    fn vad_enabled(&self) -> bool {
+        !self.no_vad
+    }
 }
 
 #[cfg(test)]
@@ -184,6 +199,7 @@ mod tests {
         assert_eq!(params.input, "-");
         assert!(matches!(params.output_type, OutputType::Vtt));
         assert!(!params.enable_voice_activity_detection);
+        assert!(params.vad_enabled(), "VAD is on by default, like the server");
         assert!(!params.enable_translation_to_english);
         assert!(params.language.is_none());
         assert!(params.lang_mode.is_none());
@@ -191,6 +207,24 @@ mod tests {
         assert_eq!(params.max_words, 7);
         assert_eq!(params.max_chars, 42);
         assert_eq!(params.max_duration_ms, 4000);
+    }
+
+    #[test]
+    fn vad_defaults_on_and_no_vad_turns_it_off() {
+        let params = parse(&["sawti", "-m", "model.bin", "-v", "vad.bin", "-i", "-"]);
+        assert!(params.vad_enabled(), "VAD must default on, like the server");
+
+        let params = parse(&[
+            "sawti",
+            "-m",
+            "model.bin",
+            "-v",
+            "vad.bin",
+            "-i",
+            "-",
+            "--no-vad",
+        ]);
+        assert!(!params.vad_enabled(), "--no-vad must turn VAD off");
     }
 
     #[test]
