@@ -66,6 +66,11 @@ pub struct Opts {
     ///
     /// This only affects the streaming/incremental path (when VAD is disabled). Larger windows
     /// increase latency but can improve segmentation stability.
+    ///
+    /// The default is five seconds because whisper detects a language on every pass, and on a
+    /// one- or two-second window that detection is unreliable: a short Arabic clip came back as
+    /// Indonesian, Tamil and English on successive windows, and the model produced no text at all
+    /// until the end-of-stream flush. Fewer, longer windows also mean fewer wasted passes.
     pub incremental_min_window_seconds: usize,
 
     /// Whether to emit single segments immediately in incremental mode.
@@ -93,7 +98,7 @@ impl Default for Opts {
             resegment_subtitles: true,
             segmenter: SegmenterConfig::default(),
             output_type: OutputType::Vtt,
-            incremental_min_window_seconds: 1,
+            incremental_min_window_seconds: 5,
             emit_single_segments: false,
         }
     }
@@ -136,6 +141,13 @@ mod tests {
         assert_eq!(opts.segmenter.max_words_per_line, 7);
         assert_eq!(opts.segmenter.max_chars_per_line, 42);
         assert_eq!(opts.segmenter.max_duration_ms, 4000);
+    }
+
+    #[test]
+    fn default_incremental_window_is_long_enough_to_detect_the_language() {
+        // Regression: a one-second first window made whisper detect a short Arabic clip as
+        // Indonesian and produce no text until the end-of-stream flush.
+        assert!(Opts::default().incremental_min_window_seconds >= 5);
     }
 
     #[test]

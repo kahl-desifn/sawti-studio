@@ -18,7 +18,7 @@ pub(super) fn emit_segments(
     samples: &[f32],
     on_segment: &mut dyn FnMut(&Segment) -> Result<()>,
 ) -> Result<()> {
-    let (state, language_code) = run_whisper_full(ctx, opts, samples)?;
+    let (state, language_code) = run_whisper_full(ctx, opts, samples, None)?;
     for whisper_segment in state.as_iter() {
         let segment = to_segment(whisper_segment, &language_code)?;
         on_segment(&segment)?;
@@ -126,12 +126,19 @@ fn build_full_params<'a>(opts: &Opts, language: &'a ResolvedLanguage) -> FullPar
 ///
 /// The code is the pinned language when one was requested, otherwise whatever
 /// whisper detected for this window (which is what makes `MixedBySegment` work).
+///
+/// `language_override` pins a language that an earlier pass settled on, so a short window cannot
+/// re-detect it as something else.
 pub(super) fn run_whisper_full(
     ctx: &WhisperContext,
     opts: &Opts,
     samples: &[f32],
+    language_override: Option<&str>,
 ) -> Result<(WhisperState, String)> {
-    let language = opts.resolved_language();
+    let mut language = opts.resolved_language();
+    if let Some(pinned) = language_override {
+        language.language = Some(pinned.to_owned());
+    }
     let params = build_full_params(opts, &language);
 
     let mut state = ctx
