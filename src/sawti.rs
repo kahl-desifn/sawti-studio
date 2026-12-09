@@ -396,8 +396,7 @@ mod tests {
         let mut opts = default_opts(OutputType::Json);
         opts.enable_voice_activity_detection = true;
 
-        let err =
-            Sawti::<DummyBackend>::get_vad(sawti.vad_model_path.as_deref(), &opts).err();
+        let err = Sawti::<DummyBackend>::get_vad(sawti.vad_model_path.as_deref(), &opts).err();
         let err = err.expect("expected get_vad() to error");
         assert!(err.to_string().contains("no VAD model path"));
     }
@@ -545,9 +544,7 @@ mod tests {
         let opts = default_opts(OutputType::Json);
         let input = std::fs::File::open("tests/fixtures/jfk.wav")?;
 
-        let err = sawti
-            .transcribe(input, FailingWriter, &opts)
-            .unwrap_err();
+        let err = sawti.transcribe(input, FailingWriter, &opts).unwrap_err();
         assert!(err.to_string().contains("write failed"));
         Ok(())
     }
@@ -558,9 +555,7 @@ mod tests {
         let opts = default_opts(OutputType::Vtt);
         let input = std::fs::File::open("tests/fixtures/jfk.wav")?;
 
-        let err = sawti
-            .transcribe(input, FailingWriter, &opts)
-            .unwrap_err();
+        let err = sawti.transcribe(input, FailingWriter, &opts).unwrap_err();
         assert!(
             err.to_string().contains("flush failed") || err.to_string().contains("write failed")
         );

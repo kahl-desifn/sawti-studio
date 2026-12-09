@@ -267,9 +267,7 @@ mod tests {
 
     #[test]
     fn format_alias_accepts_srt_and_txt() {
-        let srt = parse(&[
-            "sawti", "-m", "m", "-v", "v", "-i", "-", "--format", "srt",
-        ]);
+        let srt = parse(&["sawti", "-m", "m", "-v", "v", "-i", "-", "--format", "srt"]);
         assert!(matches!(srt.output_type, OutputType::Srt));
 
         let txt = parse(&["sawti", "-m", "m", "-v", "v", "-i", "-", "-o", "txt"]);

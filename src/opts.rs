@@ -107,11 +107,7 @@ impl Opts {
             None => ResolvedLanguage {
                 // Whisper needs the literal "auto": a null language makes it
                 // emit no segments at all.
-                language: Some(
-                    self.language
-                        .clone()
-                        .unwrap_or_else(|| "auto".to_owned()),
-                ),
+                language: Some(self.language.clone().unwrap_or_else(|| "auto".to_owned())),
                 initial_prompt: self
                     .initial_prompt
                     .clone()
