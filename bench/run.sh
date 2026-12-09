@@ -45,6 +45,19 @@ for model in "${models[@]}"; do
   run_one "$model" bench/fixtures/ar_fatiha.wav bench/refs/ar.txt ar ""
 done
 
+# Does VAD keep the Arabic clip? A VAD that finds no speech leaves an empty stream, which shows up
+# as zero cues, so the cue count with VAD on is printed separately.
+if [ -f "$vad" ]; then
+  vad_out=$(mktemp)
+  if ./target/release/sawti-cli -m "$models_dir/ggml-tiny.bin" -v "$vad" -i bench/fixtures/ar_fatiha.wav -o json --enable-vad >"$vad_out" 2>/dev/null; then
+    vad_cues=$(python3 -c "import json;print(len(json.load(open('$vad_out'))))" 2>/dev/null || echo "unreadable")
+  else
+    vad_cues="failed"
+  fi
+  echo "vad-cues: tiny ar with --enable-vad -> $vad_cues"
+  rm -f "$vad_out"
+fi
+
 # One core vs all cores, so the thread scaling is visible next to the model table.
 if [ -f "$models_dir/ggml-small.bin" ]; then
   run_one ggml-small.bin bench/fixtures/jfk.wav bench/refs/en.txt en-1core "taskset -c 0"
