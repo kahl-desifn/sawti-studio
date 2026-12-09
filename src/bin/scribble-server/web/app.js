@@ -1,4 +1,4 @@
-// scribble studio — upload, transcribe, review and export, all from one page.
+// scribble studio — upload, pick a language, transcribe, review, download.
 
 const el = (id) => document.getElementById(id);
 
@@ -9,7 +9,6 @@ const state = {
   jobId: null,
   cues: [],
   duration: 0,
-  fixBidi: true,
   poll: null,
   busy: false,
   activeIndex: -1,
@@ -67,6 +66,12 @@ function formatBytes(bytes) {
   return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
 }
 
+function currentLangMode() {
+  const checked = document.querySelector('input[name="lang-mode"]:checked');
+
+  return checked ? checked.value : 'mixed';
+}
+
 // ── engine status ─────────────────────────────────────────────────────────
 
 async function refreshStatus() {
@@ -99,7 +104,7 @@ async function refreshStatus() {
   }
 
   if (status.ready) {
-    setPill(models.length + ' model' + (models.length === 1 ? '' : 's') + ' loaded', 'pill-ok');
+    setPill(models.length + ' model' + (models.length === 1 ? '' : 's') + ' ready', 'pill-ok');
     el('setup-banner').classList.add('hidden');
     el('use-vad').disabled = !status.vad_available;
     if (!status.vad_available) el('use-vad').checked = false;
@@ -130,7 +135,6 @@ function setFile(file) {
 
   state.file = file;
   state.cues = [];
-  state.duration = 0;
 
   if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
   state.objectUrl = URL.createObjectURL(file);
@@ -139,9 +143,17 @@ function setFile(file) {
   player.src = state.objectUrl;
   player.load();
 
+  const chip = el('file-chip');
+  chip.querySelector('.file-chip-name').textContent = file.name;
+  chip.querySelector('.file-chip-size').textContent = formatBytes(file.size);
+  chip.classList.remove('hidden');
+  el('drop-zone').querySelector('.drop-inner').classList.add('hidden');
+
   el('studio').classList.remove('hidden');
-  el('studio').querySelector('.studio-player').classList.toggle('audio-only', file.type.startsWith('audio/'));
-  el('file-meta').textContent = file.name + ' · ' + formatBytes(file.size);
+  el('studio')
+    .querySelector('.player-card')
+    .classList.toggle('audio-only', Boolean(file.type && file.type.startsWith('audio/')));
+
   el('cue-count').textContent = '0 cues';
   el('media-duration').textContent = '';
   renderTranscript([]);
@@ -188,11 +200,11 @@ function startJob() {
   if (!state.file || state.busy) return;
 
   setBusy(true);
-  setProgress(0, 'uploading', false);
+  setProgress(0, 'uploading');
 
   const form = new FormData();
   form.append('file', state.file, state.file.name);
-  form.append('lang_mode', el('lang-mode').value);
+  form.append('lang_mode', currentLangMode());
   form.append('model_key', el('model-key').value);
   form.append('prompt', el('prompt').value);
   form.append('max_words', el('max-words').value);
@@ -223,7 +235,6 @@ function startJob() {
     }
 
     state.jobId = payload.id;
-    state.fixBidi = Boolean(payload.fix_bidi);
     setProgress(0, 'queued', true);
     pollJob();
   };
@@ -264,9 +275,10 @@ function pollJob() {
     if (job.state === 'done') {
       clearInterval(state.poll);
       state.poll = null;
-      setProgress(1, job.cue_count + ' cues in ' + Math.round(job.elapsed_seconds) + 's');
+      setProgress(1, job.cue_count + ' cues · ' + Math.round(job.elapsed_seconds) + 's');
       setBusy(false);
       loadCues();
+      el('studio').scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
 
