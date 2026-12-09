@@ -88,6 +88,8 @@ jobs:
           fi
 
       - name: Package .deb
+        # Container jobs default to sh, so ask for bash for the ${VAR::7} slice.
+        shell: bash
         run: bash packaging/linux/build-deb.sh "0.0.0~ci${GITHUB_SHA::7}" target/release/scribble-server dist
 
       - name: Smoke-test the packaged binary
