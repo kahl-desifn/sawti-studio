@@ -225,6 +225,9 @@ mod tests {
 
         let found = discover(dir.path());
 
-        assert_eq!(found.default_model_key().as_deref(), Some("ggml-custom.bin"));
+        assert_eq!(
+            found.default_model_key().as_deref(),
+            Some("ggml-custom.bin")
+        );
     }
 }
