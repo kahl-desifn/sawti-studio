@@ -3,6 +3,10 @@
 # usage: bash bench/run.sh <models-dir> [model ...]
 set -uo pipefail
 
+# The benchmark is a diagnostic run: keep whisper's per-window numbers in the log so a
+# zero-cue result can be explained instead of guessed at. Set SAWTI_DEBUG_WHISPER=0 to quiet it.
+export SAWTI_DEBUG_WHISPER="${SAWTI_DEBUG_WHISPER:-1}"
+
 models_dir=${1:?models dir}
 shift || true
 models=("$@")
