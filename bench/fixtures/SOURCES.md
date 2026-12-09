@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | `jfk.wav` | whisper.cpp sample (Kennedy moon speech) | public domain speech |
 | `ar_fatiha.wav` | Al-Fatiha recitation, 12s | recitation of a public text |
-| `ar_article.wav` | First 24s of [File:Airplane article in Arabic Wikipedia.ogg](https://commons.wikimedia.org/wiki/File:Airplane_article_in_Arabic_Wikipedia.ogg), read by Riyad Ismat | public domain |
+| `ar_article.wav` | 22.5s from 64.87s of [File:Airplane article in Arabic Wikipedia.ogg](https://commons.wikimedia.org/wiki/File:Airplane_article_in_Arabic_Wikipedia.ogg), read by Riyad Ismat | public domain |
 
 All clips are mono 16 kHz PCM: `ffmpeg -t 24 -ac 1 -ar 16000 -c:a pcm_s16le`.
 
