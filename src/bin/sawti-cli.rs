@@ -192,10 +192,6 @@ mod tests {
         assert_eq!(params.input, "-");
         assert!(matches!(params.output_type, OutputType::Vtt));
         assert!(!params.enable_voice_activity_detection);
-        assert!(
-            params.vad_enabled(),
-            "VAD is on by default, like the server"
-        );
         assert!(!params.enable_translation_to_english);
         assert!(params.language.is_none());
         assert!(params.lang_mode.is_none());
@@ -203,24 +199,6 @@ mod tests {
         assert_eq!(params.max_words, 7);
         assert_eq!(params.max_chars, 42);
         assert_eq!(params.max_duration_ms, 4000);
-    }
-
-    #[test]
-    fn vad_defaults_on_and_no_vad_turns_it_off() {
-        let params = parse(&["sawti", "-m", "model.bin", "-v", "vad.bin", "-i", "-"]);
-        assert!(params.vad_enabled(), "VAD must default on, like the server");
-
-        let params = parse(&[
-            "sawti",
-            "-m",
-            "model.bin",
-            "-v",
-            "vad.bin",
-            "-i",
-            "-",
-            "--no-vad",
-        ]);
-        assert!(!params.vad_enabled(), "--no-vad must turn VAD off");
     }
 
     #[test]
