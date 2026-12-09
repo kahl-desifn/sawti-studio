@@ -1,5 +1,24 @@
 use std::sync::Once;
 
+/// Whether per-window whisper diagnostics are on.
+///
+/// Set `SAWTI_DEBUG_WHISPER=1` to print one line per whisper pass (window length, whether it
+/// was an end-of-stream flush, the language whisper used, how many segments came back) and one
+/// line per segment with its `no_speech` probability and text. This is the only way to see why a
+/// pass produced nothing: the shipped build silences whisper.cpp's own log stream.
+pub fn debug_enabled() -> bool {
+    use std::sync::OnceLock;
+
+    static ENABLED: OnceLock<bool> = OnceLock::new();
+
+    *ENABLED.get_or_init(|| {
+        matches!(
+            std::env::var("SAWTI_DEBUG_WHISPER").ok().as_deref(),
+            Some("1") | Some("true") | Some("yes")
+        )
+    })
+}
+
 /// Ensure whisper logging is configured exactly once for the lifetime of the process.
 ///
 /// Routes whisper.cpp and GGML logs through whisper-rs's logging hooks. sawti enables

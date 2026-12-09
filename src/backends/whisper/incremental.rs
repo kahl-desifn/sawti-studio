@@ -14,6 +14,7 @@ use crate::decoder::SamplesSink;
 use crate::opts::Opts;
 use crate::segment_encoder::SegmentEncoder;
 
+use super::logging::debug_enabled;
 use super::segments::{run_whisper_full, to_segment};
 
 /// Maximum buffer size before forcing progress.
@@ -118,6 +119,12 @@ impl<'a> BufferedSegmentTranscriber<'a> {
 
         let (state, language_code) = run_whisper_full(self.ctx, self.opts, self.window())?;
         let n_segments_i32 = state.full_n_segments();
+        if debug_enabled() {
+            eprintln!(
+                "sawti-debug: window={:.2}s force_flush={force_flush} language={language_code} segments={n_segments_i32}",
+                win_len as f32 / TARGET_SAMPLE_RATE as f32
+            );
+        }
         if n_segments_i32 <= 0 {
             if !force_flush {
                 self.no_progress_runs = self.no_progress_runs.saturating_add(1);
@@ -166,7 +173,14 @@ impl<'a> BufferedSegmentTranscriber<'a> {
                 .get_segment(segment_idx as i32)
                 .with_context(|| format!("whisper segment {segment_idx} was missing"))?;
 
+            let no_speech_probability = whisper_segment.no_speech_probability();
             let mut segment = to_segment(whisper_segment, &language_code)?;
+            if debug_enabled() {
+                eprintln!(
+                    "sawti-debug: segment={segment_idx} no_speech={no_speech_probability:.3} start={:.2}s end={:.2}s text={:?}",
+                    segment.start_seconds, segment.end_seconds, segment.text
+                );
+            }
             apply_time_offset(&mut segment, offset_seconds);
             self.encoder
                 .write_segment(&segment)
