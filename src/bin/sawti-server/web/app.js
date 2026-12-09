@@ -74,6 +74,52 @@ function currentLangMode() {
 
 // ── engine status ─────────────────────────────────────────────────────────
 
+// Model levels shown next to the file name. The wording matches the numbers in
+// `bench/`: small is the default, the accurate models cost several times more
+// time for the same English result.
+const MODEL_LEVELS = [
+  {
+    files: ['ggml-tiny.bin', 'ggml-base.bin'],
+    label: 'fast',
+    hint: 'fast: quickest, and it makes more mistakes, especially in Arabic.',
+  },
+  {
+    files: ['ggml-small.bin'],
+    label: 'balanced',
+    hint: 'balanced: the default. Clean English and usable Arabic.',
+  },
+  {
+    files: ['ggml-medium.bin'],
+    label: 'accurate',
+    hint: 'accurate: about 4x slower than balanced, and it is not better at English.',
+  },
+  {
+    files: ['ggml-large-v3-turbo.bin'],
+    label: 'accurate',
+    hint: 'accurate: about 5x slower than balanced. Best Arabic of the four.',
+  },
+];
+
+function modelLevel(name) {
+  return MODEL_LEVELS.find((level) => level.files.includes(name)) || null;
+}
+
+function modelOptionLabel(name) {
+  const level = modelLevel(name);
+  return level ? name + ' — ' + level.label : name;
+}
+
+function updateModelHint() {
+  const hint = el('model-hint');
+  if (!hint) return;
+
+  const select = el('model-key');
+  const level = select && select.value ? modelLevel(select.value) : null;
+  hint.textContent = level
+    ? level.hint
+    : 'balanced is the default; accurate is about 5x slower.';
+}
+
 async function refreshStatus() {
   try {
     const res = await fetch('/api/status');
@@ -97,11 +143,13 @@ async function refreshStatus() {
     models.forEach((name) => {
       const option = document.createElement('option');
       option.value = name;
-      option.textContent = name;
+      option.textContent = modelOptionLabel(name);
       if (name === status.default_model) option.selected = true;
       el('model-key').appendChild(option);
     });
   }
+
+  updateModelHint();
 
   if (status.ready) {
     setPill(models.length + ' model' + (models.length === 1 ? '' : 's') + ' ready', 'pill-ok');
@@ -533,6 +581,7 @@ function wire() {
   document.addEventListener('drop', (event) => event.preventDefault());
 
   el('transcribe').addEventListener('click', startJob);
+  el('model-key').addEventListener('change', updateModelHint);
   el('player').addEventListener('timeupdate', syncHighlight);
   el('player').addEventListener('seeked', syncHighlight);
   el('player').addEventListener('loadedmetadata', () => {

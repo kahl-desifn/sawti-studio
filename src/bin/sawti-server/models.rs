@@ -11,6 +11,20 @@
 
 use std::path::{Path, PathBuf};
 
+/// The default model, best balance first.
+///
+/// The order comes from the benchmark in `bench/`: `small` transcribes English
+/// with no errors at about a quarter of `large-v3-turbo`'s time, and it is the
+/// smallest model that is usable for Arabic. The list only decides between the
+/// files that are actually installed, so a smaller download still works.
+const DEFAULT_MODEL_PREFERENCE: &[&str] = &[
+    "ggml-small.bin",
+    "ggml-large-v3-turbo.bin",
+    "ggml-medium.bin",
+    "ggml-base.bin",
+    "ggml-tiny.bin",
+];
+
 /// Whisper and VAD models found in one directory.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscoveredModels {
@@ -28,9 +42,19 @@ impl DiscoveredModels {
         self.models.iter().map(|path| model_key(path)).collect()
     }
 
-    /// The key of the first discovered model, used as the default.
+    /// The key of the default model.
+    ///
+    /// Follows `DEFAULT_MODEL_PREFERENCE` rather than scan order, so the file
+    /// that happens to sort first is never picked by accident. A model outside
+    /// the list is still used when it is the only one there.
     pub fn default_model_key(&self) -> Option<String> {
-        self.models.first().map(|path| model_key(path))
+        let keys = self.model_keys();
+
+        DEFAULT_MODEL_PREFERENCE
+            .iter()
+            .find(|wanted| keys.iter().any(|key| key.as_str() == **wanted))
+            .map(|wanted| (*wanted).to_owned())
+            .or_else(|| keys.into_iter().next())
     }
 }
 
@@ -172,13 +196,35 @@ mod tests {
     }
 
     #[test]
-    fn default_model_key_is_the_first_sorted_model() {
+    fn default_model_key_prefers_small_over_scan_order() {
         let dir = tempfile::tempdir().expect("tempdir");
+        touch(&dir.path().join("ggml-base.bin"));
         touch(&dir.path().join("ggml-small.bin"));
         touch(&dir.path().join("ggml-tiny.bin"));
 
         let found = discover(dir.path());
 
         assert_eq!(found.default_model_key().as_deref(), Some("ggml-small.bin"));
+    }
+
+    #[test]
+    fn default_model_key_follows_the_preference_order() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        touch(&dir.path().join("ggml-base.bin"));
+        touch(&dir.path().join("ggml-tiny.bin"));
+
+        let found = discover(dir.path());
+
+        assert_eq!(found.default_model_key().as_deref(), Some("ggml-base.bin"));
+    }
+
+    #[test]
+    fn default_model_key_uses_an_unlisted_model_when_it_is_the_only_one() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        touch(&dir.path().join("ggml-custom.bin"));
+
+        let found = discover(dir.path());
+
+        assert_eq!(found.default_model_key().as_deref(), Some("ggml-custom.bin"));
     }
 }
