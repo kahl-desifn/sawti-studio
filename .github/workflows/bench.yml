@@ -1,6 +1,10 @@
 name: Model benchmark
 
 on:
+  push:
+    paths:
+      - "bench/**"
+      - ".github/workflows/bench.yml"
   workflow_dispatch:
     inputs:
       models:
