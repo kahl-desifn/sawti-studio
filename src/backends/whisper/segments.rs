@@ -84,15 +84,14 @@ fn segment_seconds_from_tokens_or_fallback(
 
 /// Split a resolved language into the two values whisper.cpp wants.
 ///
-/// whisper.cpp only auto-detects when the language is left unset. Handing it the
-/// literal `"auto"` while detection is on makes it emit no segments at all, so
-/// `"auto"` always maps to `None` here.
+/// whisper.cpp detects the language on its own whenever it is given `"auto"` (or
+/// nothing at all), so detection never needs `detect_language`. Turning that flag
+/// on makes this whisper build emit no segments at all, even with the language
+/// left unset, which is why every request without a pinned language produced
+/// zero cues.
 fn language_params(language: &ResolvedLanguage) -> (Option<&str>, bool) {
-    let pinned = language
-        .language
-        .as_deref()
-        .filter(|code| !is_auto_language(code));
-    (pinned, language.detect_per_window)
+    let code = language.language.as_deref().unwrap_or("auto");
+    (Some(code), false)
 }
 
 fn build_full_params<'a>(opts: &Opts, language: &'a ResolvedLanguage) -> FullParams<'a, 'a> {
@@ -171,14 +170,25 @@ mod tests {
     use crate::language::LanguageMode;
 
     #[test]
-    fn auto_language_is_sent_to_whisper_as_null_with_detection() {
-        // Regression: "auto" + detect_language=true makes whisper emit nothing.
+    fn auto_language_asks_whisper_for_auto_without_the_detect_flag() {
+        // Regression: detect_language=true made whisper emit nothing, so the
+        // default (no language) and mixed-segment requests returned zero cues.
         let language = ResolvedLanguage {
             language: Some("auto".to_owned()),
             initial_prompt: None,
             detect_per_window: true,
         };
-        assert_eq!(language_params(&language), (None, true));
+        assert_eq!(language_params(&language), (Some("auto"), false));
+    }
+
+    #[test]
+    fn missing_language_still_asks_whisper_for_auto() {
+        let language = ResolvedLanguage {
+            language: None,
+            initial_prompt: None,
+            detect_per_window: true,
+        };
+        assert_eq!(language_params(&language), (Some("auto"), false));
     }
 
     #[test]
