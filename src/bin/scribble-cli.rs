@@ -32,7 +32,9 @@ fn run() -> Result<()> {
         language: params.language.clone(),
         language_mode: params.lang_mode,
         initial_prompt: params.prompt.clone(),
-        fix_bidi: !params.no_fix_bidi,
+        // BiDi protection is on by default; `--fix-bidi` is an explicit opt-in for
+        // scripts that would rather be loud about it than rely on the default.
+        fix_bidi: params.fix_bidi || !params.no_fix_bidi,
         resegment_subtitles: !params.no_resegment,
         segmenter: scribble::SegmenterConfig {
             max_words_per_line: params.max_words,
@@ -142,6 +144,14 @@ struct Params {
     #[arg(long = "no-fix-bidi", default_value_t = false)]
     pub no_fix_bidi: bool,
 
+    /// Force Right-to-Left Mark protection on (it is already the default).
+    #[arg(
+        long = "fix-bidi",
+        default_value_t = false,
+        conflicts_with = "no_fix_bidi"
+    )]
+    pub fix_bidi: bool,
+
     /// Keep ASR segments as-is instead of re-splitting them into subtitle cues.
     #[arg(long = "no-resegment", default_value_t = false)]
     pub no_resegment: bool,
@@ -216,6 +226,43 @@ mod tests {
         assert_eq!(params.prompt.as_deref(), Some("ECG and ultrasound"));
         assert_eq!(params.max_words, 5);
         assert!(params.no_fix_bidi);
+    }
+
+    #[test]
+    fn params_accepts_fix_bidi_and_the_format_alias() {
+        let params = parse(&[
+            "scribble",
+            "-m",
+            "model.bin",
+            "-v",
+            "vad.bin",
+            "-i",
+            "-",
+            "--format",
+            "srt",
+            "--fix-bidi",
+        ]);
+
+        assert!(matches!(params.output_type, OutputType::Srt));
+        assert!(params.fix_bidi);
+        assert!(!params.no_fix_bidi);
+    }
+
+    #[test]
+    fn fix_bidi_and_no_fix_bidi_conflict() {
+        let err = Params::try_parse_from([
+            "scribble",
+            "-m",
+            "model.bin",
+            "-v",
+            "vad.bin",
+            "-i",
+            "-",
+            "--fix-bidi",
+            "--no-fix-bidi",
+        ]);
+
+        assert!(err.is_err());
     }
 
     #[test]
