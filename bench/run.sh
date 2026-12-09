@@ -47,6 +47,10 @@ for model in "${models[@]}"; do
   # VAD is on by default, so `ar` is the shipped path and `ar-no-vad` is the
   # old CLI behaviour kept next to it for comparison.
   run_one "$model" bench/fixtures/ar_fatiha.wav bench/refs/ar.txt ar-no-vad "" --no-vad
+  # A second Arabic clip: a different speaker reading a Wikipedia article, so a
+  # VAD change cannot be judged on one recording.
+  run_one "$model" bench/fixtures/ar_maroc.wav bench/refs/ar_maroc.txt ar2 ""
+  run_one "$model" bench/fixtures/ar_maroc.wav bench/refs/ar_maroc.txt ar2-no-vad "" --no-vad
 done
 
 # One core vs all cores, so the thread scaling is visible next to the model table.
