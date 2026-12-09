@@ -229,6 +229,11 @@ pub struct VadPolicy {
     pub gap_merge_ms: u32,
 
     /// Gain applied to non-speech regions (0.0 = mute, 1.0 = unchanged).
+    ///
+    /// Keep this above zero. Digital silence (all samples exactly 0.0) is not
+    /// something whisper ever sees in real recordings, and on the mute path the
+    /// tiny model answers it with a repetition loop: the same segment over and
+    /// over with one identical `no_speech` probability, then `[BLANK_AUDIO]`.
     pub non_speech_gain: f32,
 }
 
@@ -239,7 +244,8 @@ pub const DEFAULT_VAD_POLICY: VadPolicy = VadPolicy {
     post_pad_ms: 250,
     min_speech_ms: 250,
     gap_merge_ms: 300,
-    non_speech_gain: 0.0,
+    // -26 dB of the original room tone instead of digital silence.
+    non_speech_gain: 0.05,
 };
 
 #[cfg(test)]
