@@ -82,6 +82,18 @@ fn segment_seconds_from_tokens_or_fallback(
     }
 }
 
+/// Split a resolved language into the two values whisper.cpp wants.
+///
+/// whisper.cpp detects the language on its own whenever it is given `"auto"` (or
+/// nothing at all), so detection never needs `detect_language`. Turning that flag
+/// on makes this whisper build emit no segments at all, even with the language
+/// left unset, which is why every request without a pinned language produced
+/// zero cues.
+fn language_params(language: &ResolvedLanguage) -> (Option<&str>, bool) {
+    let code = language.language.as_deref().unwrap_or("auto");
+    (Some(code), false)
+}
+
 fn build_full_params<'a>(opts: &Opts, language: &'a ResolvedLanguage) -> FullParams<'a, 'a> {
     let mut params = FullParams::new(SamplingStrategy::BeamSearch {
         beam_size: 5,
@@ -90,8 +102,9 @@ fn build_full_params<'a>(opts: &Opts, language: &'a ResolvedLanguage) -> FullPar
 
     params.set_n_threads(num_cpus::get() as i32);
     params.set_translate(opts.enable_translate_to_english);
-    params.set_language(language.language.as_deref());
-    params.set_detect_language(language.detect_per_window);
+    let (pinned_language, detect_language) = language_params(language);
+    params.set_language(pinned_language);
+    params.set_detect_language(detect_language);
     if let Some(prompt) = language.initial_prompt.as_deref() {
         params.set_initial_prompt(prompt);
     }
@@ -155,6 +168,38 @@ fn detected_language_code(state: &WhisperState) -> String {
 mod tests {
     use super::*;
     use crate::language::LanguageMode;
+
+    #[test]
+    fn auto_language_asks_whisper_for_auto_without_the_detect_flag() {
+        // Regression: detect_language=true made whisper emit nothing, so the
+        // default (no language) and mixed-segment requests returned zero cues.
+        let language = ResolvedLanguage {
+            language: Some("auto".to_owned()),
+            initial_prompt: None,
+            detect_per_window: true,
+        };
+        assert_eq!(language_params(&language), (Some("auto"), false));
+    }
+
+    #[test]
+    fn missing_language_still_asks_whisper_for_auto() {
+        let language = ResolvedLanguage {
+            language: None,
+            initial_prompt: None,
+            detect_per_window: true,
+        };
+        assert_eq!(language_params(&language), (Some("auto"), false));
+    }
+
+    #[test]
+    fn pinned_language_is_sent_unchanged() {
+        let language = ResolvedLanguage {
+            language: Some("ar".to_owned()),
+            initial_prompt: None,
+            detect_per_window: false,
+        };
+        assert_eq!(language_params(&language), (Some("ar"), false));
+    }
 
     #[test]
     fn mixed_code_switch_resolves_to_arabic_with_bilingual_prompt() {
