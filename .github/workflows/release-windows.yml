@@ -1,0 +1,149 @@
+name: Release (Windows)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to publish (created if it does not exist)"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  BINARIES: bin-scribble-cli,bin-model-downloader,bin-scribble-server
+
+jobs:
+  build:
+    name: windows-${{ matrix.variant }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant:
+          - x64-cpu
+          - x64-vulkan
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure libclang
+        shell: pwsh
+        run: |
+          $llvm = 'C:\Program Files\LLVM\bin'
+          $libclang = Join-Path $llvm 'libclang.dll'
+          if (-not (Test-Path $libclang)) {
+            Write-Error "libclang.dll not found at $libclang"
+            exit 1
+          }
+          "LIBCLANG_PATH=$llvm" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          echo "cmake: $((Get-Command cmake).Source)"
+
+      - name: Install Vulkan SDK
+        if: matrix.variant == 'x64-vulkan'
+        uses: humbletim/setup-vulkan-sdk@v1.2.1
+        with:
+          vulkan-query-version: latest
+          vulkan-components: Vulkan-Headers, Vulkan-Loader
+          vulkan-use-cache: true
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.variant }}
+
+      - name: Build release binaries
+        shell: pwsh
+        run: |
+          $features = "$env:BINARIES"
+          if ("${{ matrix.variant }}" -eq "x64-vulkan") { $features = "$features,vulkan" }
+          Write-Host "features: $features"
+          cargo build --release --locked --features "$features"
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $name = "scribble-windows-${{ matrix.variant }}"
+          $dir = "dist/$name"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+
+          foreach ($exe in @('scribble-server.exe', 'scribble-cli.exe', 'model-downloader.exe')) {
+            Copy-Item "target/release/$exe" "$dir/$exe"
+          }
+
+          @"
+          scribble - Windows ${{ matrix.variant }} build
+          ==========================================
+
+          Contents
+            scribble-server.exe     local transcription server + studio web UI
+            scribble-cli.exe        command line transcriber
+            model-downloader.exe    downloads whisper.cpp models
+
+          Quick start
+            1. Create a folder named "models" next to these executables.
+            2. Download a whisper model and the Silero VAD model:
+                 model-downloader.exe --name large-v3-turbo --dir models
+                 model-downloader.exe --name silero-v6.2.0 --dir models
+               (or copy ggml-*.bin and ggml-silero-*.bin into models\ by hand)
+            3. Run scribble-server.exe
+               The studio UI opens at http://127.0.0.1:8080
+               Use --no-browser to skip opening the browser, --port to change the port.
+            4. Or transcribe from a terminal:
+                 scribble-cli.exe --input interview.mp4 --output-type srt > interview.srt
+
+          The server finds models in models\ next to the executable, then in models\
+          under the current directory. If no model is found it still starts and shows
+          setup instructions in the browser.
+
+          This build: ${{ matrix.variant }}
+          Docs: https://github.com/kahl-desifn/scribble
+          "@ | Set-Content -Path "$dir/README.txt" -Encoding utf8
+
+          Get-ChildItem $dir -Filter *.exe | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)"
+          } | Set-Content -Path "$dir/SHA256SUMS.txt" -Encoding utf8
+
+          Get-Content "$dir/SHA256SUMS.txt"
+          Compress-Archive -Path "$dir/*" -DestinationPath "dist/$name.zip" -Force
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: scribble-windows-${{ matrix.variant }}
+          path: dist/scribble-windows-${{ matrix.variant }}.zip
+          if-no-files-found: error
+
+  release:
+    name: publish release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: List release files
+        run: ls -la dist
+
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          name: scribble ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: dist/*.zip
