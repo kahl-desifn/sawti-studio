@@ -119,6 +119,21 @@ impl<B: Backend> Scribble<B> {
         }
     }
 
+    /// Transcribe an input stream into a caller-supplied encoder.
+    ///
+    /// Subtitle re-segmentation ([`Opts::resegment_subtitles`]) is applied before the
+    /// encoder sees a segment, so a custom encoder receives the same cue-sized
+    /// segments the built-in SRT/VTT encoders get. This is the entry point for
+    /// frontends that keep segments in memory instead of writing a file.
+    pub fn transcribe_to_encoder<R, E>(&self, r: R, opts: &Opts, encoder: &mut E) -> Result<()>
+    where
+        R: Read + Send + 'static,
+        E: SegmentEncoder,
+    {
+        let mut shaped = CueSegmenterEncoder::new(encoder, opts);
+        self.transcribe_with_encoder(r, opts, &mut shaped)
+    }
+
     fn transcribe_with_encoder<R, E>(&self, r: R, opts: &Opts, encoder: &mut E) -> Result<()>
     where
         R: Read + Send + 'static,
