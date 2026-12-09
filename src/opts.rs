@@ -162,9 +162,9 @@ mod tests {
     }
 
     #[test]
-    fn no_language_detects_per_window() {
+    fn no_language_asks_whisper_for_auto_and_detects_per_window() {
         let resolved = Opts::default().resolved_language();
-        assert_eq!(resolved.language, None);
+        assert_eq!(resolved.language.as_deref(), Some("auto"));
         assert!(resolved.detect_per_window);
     }
 
