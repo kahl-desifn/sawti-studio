@@ -13,7 +13,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  ALL_FEATURES: bin-scribble-cli,bin-model-downloader,bin-scribble-server
+  ALL_FEATURES: bin-sawti-cli,bin-model-downloader,bin-sawti-server
 
 jobs:
   ci:
