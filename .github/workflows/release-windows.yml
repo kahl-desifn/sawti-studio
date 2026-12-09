@@ -92,33 +92,28 @@ jobs:
             Copy-Item "target/release/$exe" "$dir/$exe"
           }
 
+          Copy-Item "packaging/windows/Start.bat" "$dir/Start.bat"
+
           @"
-          scribble - Windows ${{ matrix.variant }} build
-          ==========================================
+          scribble studio - Windows ${{ matrix.variant }}
+          ==================================================
 
-          Contents
-            scribble-server.exe     local transcription server + studio web UI
-            scribble-cli.exe        command line transcriber
-            model-downloader.exe    downloads whisper.cpp models
+          1. Unzip this folder anywhere (your Desktop is fine).
+          2. Double-click Start.bat.
 
-          Quick start
-            1. Create a folder named "models" next to these executables.
-            2. Download a whisper model and the Silero VAD model:
-                 model-downloader.exe --name large-v3-turbo --dir models
-                 model-downloader.exe --name silero-v6.2.0 --dir models
-               (or copy ggml-*.bin and ggml-silero-*.bin into models\ by hand)
-            3. Run scribble-server.exe
-               The studio UI opens at http://127.0.0.1:8080
-               Use --no-browser to skip opening the browser, --port to change the port.
-            4. Or transcribe from a terminal:
-                 scribble-cli.exe --input interview.mp4 --output-type srt > interview.srt
+          That is it. The first run downloads the Whisper model (about 1.6 GB, with a
+          progress bar) and the speech detector, then your browser opens the studio.
+          Every later run starts straight away. The models stay in the "models" folder
+          next to Start.bat, so you only download them once.
 
-          The server finds models in models\ next to the executable, then in models\
-          under the current directory. If no model is found it still starts and shows
-          setup instructions in the browser.
+          Good to know
+            - Keep the black window open while you work; closing it stops the server.
+            - Nothing is installed, no admin rights, no PATH changes.
+            - Everything runs on your machine; nothing is uploaded anywhere.
+            - Command line instead? scribble-cli.exe --input interview.mp4 --output-type srt
+            - Docs: https://github.com/kahl-desifn/scribble
 
           This build: ${{ matrix.variant }}
-          Docs: https://github.com/kahl-desifn/scribble
           "@ | Set-Content -Path "$dir/README.txt" -Encoding utf8
 
           Get-ChildItem $dir -Filter *.exe | ForEach-Object {
