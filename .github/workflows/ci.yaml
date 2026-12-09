@@ -49,3 +49,37 @@ jobs:
           contains(github.event.pull_request.labels.*.name, 'minor') ||
           contains(github.event.pull_request.labels.*.name, 'major')
         run: cargo publish --locked --dry-run
+
+  linux-deb:
+    name: linux deb package
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ci-linux-deb
+
+      - name: Build studio
+        run: cargo build --release --locked --features bin-scribble-server
+
+      - name: Package .deb
+        run: bash packaging/linux/build-deb.sh "0.0.0~ci${GITHUB_SHA::7}" target/release/scribble-server dist
+
+      - name: Smoke-test the packaged binary
+        run: |
+          dpkg-deb -x dist/*.deb /tmp/studio
+          /tmp/studio/usr/bin/scribble-studio --help
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: scribble-studio-deb
+          path: dist/*.deb
+          if-no-files-found: error
