@@ -15,7 +15,7 @@ jobs:
     name: fmt / clippy / test / docs
     runs-on: ubuntu-latest
     env:
-      ALL_FEATURES: bin-scribble-cli,bin-model-downloader,bin-scribble-server
+      ALL_FEATURES: bin-sawti-cli,bin-model-downloader,bin-sawti-server
 
     steps:
       - name: Checkout
@@ -76,11 +76,11 @@ jobs:
           key: ci-linux-deb
 
       - name: Build studio
-        run: cargo build --release --locked --features bin-scribble-server
+        run: cargo build --release --locked --features bin-sawti-server
 
       - name: Check the glibc floor
         run: |
-          need=$(objdump -T target/release/scribble-server | grep -o 'GLIBC_2\.[0-9]*' | sort -uV | tail -1 | sed 's/GLIBC_//')
+          need=$(objdump -T target/release/sawti-server | grep -o 'GLIBC_2\.[0-9]*' | sort -uV | tail -1 | sed 's/GLIBC_//')
           echo "highest glibc symbol version: ${need:-none}"
           if [ -n "$need" ] && [ "$(printf '%s\n2.35\n' "$need" | sort -V | tail -1)" != "2.35" ]; then
             echo "::error::binary requires glibc $need but the package targets 2.35"
@@ -90,16 +90,16 @@ jobs:
       - name: Package .deb
         # Container jobs default to sh, so ask for bash for the ${VAR::7} slice.
         shell: bash
-        run: bash packaging/linux/build-deb.sh "0.0.0~ci${GITHUB_SHA::7}" target/release/scribble-server dist
+        run: bash packaging/linux/build-deb.sh "0.0.0~ci${GITHUB_SHA::7}" target/release/sawti-server dist
 
       - name: Smoke-test the packaged binary
         run: |
           dpkg-deb -x dist/*.deb /tmp/studio
-          /tmp/studio/usr/bin/scribble-studio --help
+          /tmp/studio/usr/bin/sawti-studio --help
 
       - name: Upload package
         uses: actions/upload-artifact@v4
         with:
-          name: scribble-studio-deb
+          name: sawti-studio-deb
           path: dist/*.deb
           if-no-files-found: error
