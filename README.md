@@ -1,371 +1,168 @@
-# Scribble &emsp; [![Build Status]][actions] [![Coverage]][actions] [![Latest Version]][crates.io] [![Docs Badge]][Docs URL] [![Report Card Badge]][Report Card URL] [![MIT licensed][License Badge]][License URL]
+# Scribble
 
-[Build Status]: https://img.shields.io/github/actions/workflow/status/itsmontoya/scribble/ci.yaml?branch=main
-[actions]: https://github.com/itsmontoya/scribble/actions?query=branch%3Amain
-[Latest Version]: https://img.shields.io/crates/v/scribble.svg
-[crates.io]: https://crates.io/crates/scribble
-[Coverage]: https://img.shields.io/badge/coverage-80.36%25-green
-[License Badge]: https://img.shields.io/badge/license-MIT-blue.svg
-[License URL]: https://github.com/itsmontoya/scribble/blob/main/LICENSE
-[Docs Badge]: https://img.shields.io/badge/docs.rs-scribble-CE422B
-[Docs URL]: https://docs.rs/scribble/latest/scribble/
-[Report Card URL]: https://rust-reportcard.xuri.me/report/github.com/itsmontoya/scribble
-[Report Card Badge]: https://rust-reportcard.xuri.me/badge/github.com/itsmontoya/scribble
+Local speech-to-text for audio and video. Everything runs on your machine: no
+uploads, no account, no API key.
 
-Scribble is a fast, lightweight transcription engine written in Rust, with a built-in Whisper backend and a backend trait for custom implementations.
+Scribble is a Rust transcription engine built on Whisper, with a browser studio
+for editing transcripts, a CLI, an HTTP server and a library you can embed.
 
-![banner](https://github.com/itsmontoya/scribble/blob/main/banner.png?raw=true "Scribble banner")
+## Download & install
 
-Scribble will demux/decode **audio *or* video containers** (MP4, MP3, WAV, FLAC, OGG, WebM, MKV, etc.), downmix to mono, and resample to 16 kHz — no preprocessing required.
+Every build below is a single file. Pick one from the
+[latest release](https://github.com/kahl-desifn/scribble/releases/latest)
+(currently **v0.1.2**):
 
-## Demo
-<img src="https://github.com/itsmontoya/scribble/blob/main/demo/demo.gif?raw=true" />
+| Download | Platform | Size | Notes |
+| --- | --- | --- | --- |
+| [`scribble-studio.exe`](https://github.com/kahl-desifn/scribble/releases/latest/download/scribble-studio.exe) | Windows 10/11, x64 | 12.4 MB | CPU build. Works on any x64 machine. |
+| [`scribble-studio-vulkan.exe`](https://github.com/kahl-desifn/scribble/releases/latest/download/scribble-studio-vulkan.exe) | Windows 10/11, x64 | 65.9 MB | GPU build for a graphics card that supports Vulkan. |
+| [`scribble-studio_0.1.2_amd64.deb`](https://github.com/kahl-desifn/scribble/releases/download/v0.1.2/scribble-studio_0.1.2_amd64.deb) | Ubuntu 22.04+ / Debian 12+ | 4.15 MB | Installs `scribble-studio` plus a desktop entry and a systemd user unit. |
 
-## Project goals
+Checksums (SHA-256) for every file are in the release notes.
 
-- Provide a clean, idiomatic Rust API for audio transcription
-- Support multiple output formats (JSON, VTT, plain text, etc.)
-- Work equally well as a CLI tool or embedded library
-- **Be streaming-first:** designed to support incremental, chunk-based transcription pipelines (live audio, long-running streams, and low-latency workflows)
-- **Enable composable pipelines:** VAD → transcription → encoding, with clear extension points for streaming and real-time use cases
-- Keep the core simple, explicit, and easy to extend
+### Windows
 
-> Scribble is built with **streaming and real-time transcription** in mind, even when operating on static files today.
+1. Download `scribble-studio.exe` and double-click it. Nothing is installed, no
+   admin rights, no PATH changes; you can move the file anywhere or delete it
+   when you are done.
+2. The first run downloads the Whisper model (about 1.6 GB) into a `models`
+   folder next to the exe, with a progress bar. Later runs start straight away.
+3. Your browser opens on <http://127.0.0.1:8080>. Keep the console window open
+   while you work; closing it stops the server.
 
-## Installation
+The exe is not code-signed yet, so Windows shows "unknown publisher" on the
+first run: choose **More info**, then **Run anyway**.
 
-### Rust toolchain
-
-Scribble targets Rust **stable** (tracked via `rust-toolchain.toml`).
-
-Clone the repository and build the binaries:
+### Linux (x86_64)
 
 ```bash
-./scripts/build-all.sh
+sudo apt install ./scribble-studio_0.1.2_amd64.deb
 ```
 
-Or build a single binary to a target directory:
+Then start **scribble studio** from your applications menu, or run:
 
 ```bash
-./scripts/build.sh scribble-cli ./dist
+scribble-studio
 ```
 
-This will produce the following binaries:
-
-- `scribble-cli` — transcribe audio/video (decodes + normalizes to mono 16 kHz)
-- `scribble-server` — HTTP server for transcription
-- `model-downloader` — download Whisper and VAD models
-
-## GPU acceleration (feature flags)
-
-Scribble exposes whisper-rs GPU backend features as Cargo features. Enable the
-backend you want in `Cargo.toml` or via `--features`:
-
-```toml
-[dependencies]
-scribble = { version = "0.5", features = ["cuda"] }
-```
+The first run downloads the models into `~/.local/share/scribble-studio/models`,
+then opens the studio on <http://127.0.0.1:8080>. To keep it running in the
+background:
 
 ```bash
-cargo run --features "bin-scribble-cli,cuda" --bin scribble-cli -- \
-  --model ./models/ggml-large-v3-turbo.bin \
-  --input ./input.wav
+systemctl --user enable --now scribble-studio
 ```
 
-Available GPU feature flags:
+The package is built against glibc 2.35, so it works on Ubuntu 22.04 or newer
+and on Debian 12 or newer.
 
-- `cuda` (NVIDIA CUDA)
-- `metal` (Apple Metal)
-- `hipblas` (AMD ROCm)
-- `vulkan` (Vulkan)
-- `coreml` (Apple CoreML)
+### Which Windows build?
 
-These are passthrough features; you still need the corresponding system
-dependencies installed for your platform. See the whisper-rs documentation for
-backend setup details.
+- `scribble-studio.exe` is the safe choice. It runs on the CPU everywhere.
+- `scribble-studio-vulkan.exe` uses your GPU through Vulkan and is noticeably
+  faster on long files. Use it if your graphics card supports Vulkan (most
+  discrete GPUs from the last decade do). When in doubt, take the CPU build.
+- The Vulkan build is newer and has been exercised in CI but not yet on a wide
+  range of real graphics cards, so treat it as the faster option rather than the
+  default one.
 
-## model-downloader
+## What it does
 
-`model-downloader` is a small helper CLI for downloading **known-good Whisper and Whisper-VAD models** into a local directory.
+- Transcribes audio **or** video: MP4, MKV, WebM, MP3, WAV, M4A, FLAC and more.
+  Files are decoded and resampled internally, so there is no preprocessing step.
+- Handles Arabic, English and the mixed way people actually talk: pin Arabic,
+  pin English, keep Arabic detection with a bilingual prompt so Latin words stay
+  in Latin script (`mixed`), or detect the language per segment
+  (`mixed-segment`).
+- Can translate to English (`--enable-translation-to-english`).
+- Exports **SRT**, **VTT**, **JSON** or plain text, with your edits applied.
+- Serves a studio in the browser: drag a file in, follow progress, then edit cue
+  text and timings beside the player (click a cue to seek), and download the
+  result.
+- Adds a Right-to-Left Mark to Arabic-dominant lines that mix in Latin letters or
+  digits, so Premiere Pro, CapCut and VLC keep the reading order.
 
-### List available models
+## Command line
+
+The released Windows and Linux builds are the studio. The CLI is
+`scribble-cli`, built from source (see below):
 
 ```bash
-cargo run --features bin-model-downloader --bin model-downloader -- --list
-```
-
-Example output:
-
-```text
-Whisper models:
-  - tiny
-  - base.en
-  - large-v3-turbo
-  - large-v3-turbo-q8_0
-  ...
-
-VAD models:
-  - silero-v5.1.2
-  - silero-v6.2.0
-```
-
-### Download a model
-
-```bash
-cargo run --features bin-model-downloader --bin model-downloader -- --name large-v3-turbo
-```
-
-By default, models are downloaded into `./models`.
-
-### Download into a custom directory
-
-```bash
-cargo run --features bin-model-downloader --bin model-downloader -- \
-  --name silero-v6.2.0 \
-  --dir /opt/scribble/models
-```
-
-Downloads are performed safely:
-
-- written to `*.part`
-- fsynced
-- atomically renamed into place
-
-## scribble-cli
-
-`scribble-cli` is the main transcription CLI.
-
-It accepts audio or video containers and normalizes them to Whisper’s required mono 16 kHz internally. Provide:
-
-- an input media path (e.g. MP4, MP3, WAV, FLAC, OGG, WebM, MKV) or `-` to stream from stdin
-- a Whisper model
-- a Whisper-VAD model (used when `--enable-vad` is set)
-
-### Basic transcription (VTT output)
-
-```bash
-cargo run --features bin-scribble-cli --bin scribble-cli -- \
-  --model ./models/ggml-large-v3-turbo.bin \
-  --vad-model ./models/ggml-silero-v6.2.0.bin \
-  --input ./input.mp4
-```
-
-Output is written to `stdout` in WebVTT format by default.
-
-### Stream a live URL into `scribble-cli` (via `ffmpeg`)
-
-If you have a live audio stream URL (MP3/AAC/etc.), you can decode it to Whisper-friendly WAV and pipe it into `scribble-cli` via stdin:
-
-```bash
-ffmpeg -re -loglevel error -nostats \
-  -i "https://stream.example.com/live.mp3?session-id=REDACTED" \
-  -f wav -ac 1 -ar 16000 - \
-| scribble-cli \
-    --model ./models/ggml-tiny.bin \
-    --vad-model ./models/ggml-silero-v6.2.0.bin \
-    --enable-vad \
-    --input -
-```
-
-### Stream a Twitch channel into `scribble-cli` (via `streamlink` + `ffmpeg`)
-
-If you have `streamlink` installed, you can pull a Twitch stream to stdout and feed it through `ffmpeg`:
-
-```bash
-streamlink --stdout https://www.twitch.tv/dougdoug best \
-| ffmpeg -hide_banner -loglevel error -i pipe:0 -vn -ac 1 -ar 16000 -f wav pipe:1 \
-| scribble-cli \
-    --model ./models/ggml-tiny.bin \
-    --vad-model ./models/ggml-silero-v6.2.0.bin \
-    --enable-vad \
-    --input -
-```
-
-## scribble-server
-
-`scribble-server` is a long-running HTTP server that loads models once and accepts transcription requests over HTTP.
-
-### Start the server
-
-```bash
-cargo run --features bin-scribble-server --bin scribble-server -- \
-  --model ./models/ggml-large-v3-turbo.bin \
-  --vad-model ./models/ggml-silero-v6.2.0.bin \
-  --host 127.0.0.1 \
-  --port 8080
-```
-
-### Open the studio UI
-
-The server also serves a self-contained transcription studio. The HTML, CSS and JS are compiled into the binary with `include_str!`, so a released executable needs no `static/` folder next to it.
-
-```bash
-scribble-server --models-dir ./models
-```
-
-Then open <http://127.0.0.1:8080> (the server opens it for you unless you pass `--no-browser`).
-
-From the UI you can:
-
-- drag and drop a video or audio file (mp4, mkv, webm, mp3, wav, m4a, flac)
-- choose the language mode (Arabic, English, mixed in one sentence, mixed by segment), the model, an initial prompt, cue sizing and BiDi protection
-- follow a background job with live progress while the page stays responsive
-- review the transcript beside the player: click a cue to seek, the current cue highlights during playback, and cue text and timings are editable inline
-- download SRT, VTT, JSON or TXT with your edits applied
-
-### Portable models directory
-
-`--model` and `--vad-model` are optional. When they are left out, the server looks for `*.bin` models in:
-
-1. `--models-dir`, when you pass one
-2. `models/` next to the executable
-3. `models/` under the working directory
-
-Silero VAD weights (any file whose name contains `silero` or `vad`) are used as the VAD model; every other `.bin` is offered as a Whisper model. That is what makes the Windows zip portable: unzip, drop the models into `models/`, run the exe.
-
-If no model is found the server still starts, and the UI shows a setup banner naming the folder it searched instead of failing at startup.
-
-### Server flags
-
-| flag | default | meaning |
-| --- | --- | --- |
-| `--model` | discovered | whisper model file(s) |
-| `--vad-model` | discovered | Silero VAD model |
-| `--models-dir` | next to the exe, then the working directory | where to look for models |
-| `--host` / `--port` | `127.0.0.1` / `8080` | bind address |
-| `--max-bytes` | 100 MiB | upload limit |
-| `--max-jobs` | 1 | transcriptions running at the same time |
-| `--no-browser` | off | do not open the UI on startup |
-
-### Studio API
-
-| endpoint | purpose |
-| --- | --- |
-| `GET /api/status` | engine readiness, models, upload limit |
-| `POST /api/jobs` | multipart upload (`file` plus settings) and returns a job |
-| `GET /api/jobs/{id}` | job state, stage and progress |
-| `GET /api/jobs/{id}/cues` | cues with start, end, text and language |
-| `DELETE /api/jobs/{id}` | drop a job and its upload |
-| `POST /api/export/{srt,vtt,json,txt}` | render edited cues through the same encoders the CLI uses |
-
-`POST /transcribe` and `GET /models` stay available for the streaming HTTP API.
-
-### Transcribe via HTTP (multipart upload)
-
-```bash
-curl -sS --data-binary @./input.mp4 \
-  "http://127.0.0.1:8080/transcribe?output=vtt" \
-  > transcript.vtt
-```
-
-For JSON output:
-
-```bash
-curl -sS --data-binary @./input.wav \
-  "http://127.0.0.1:8080/transcribe?output=json" \
-  > transcript.json
-```
-
-Example using all query params:
-
-```bash
-curl -sS --data-binary @./input.mp4 \
-  "http://127.0.0.1:8080/transcribe?output=json&output_type=json&model_key=ggml-large-v3-turbo.bin&enable_vad=true&translate_to_english=true&language=en" \
-  > transcript.json
-```
-
-### Prometheus metrics
-
-`scribble-server` exposes Prometheus metrics at `GET /metrics`.
-
-```bash
-curl -sS "http://127.0.0.1:8080/metrics"
-```
-
-Key metrics:
-
-- `scribble_http_requests_total` (labels: `status`)
-- `scribble_http_request_duration_seconds` (labels: `status`)
-- `scribble_http_in_flight_requests`
-
-### Logging
-
-All binaries emit structured JSON logs to `stderr`.
-
-- Default level: `error`
-- Override with `SCRIBBLE_LOG` (e.g. `SCRIBBLE_LOG=info`)
-
-### JSON output
-
-```bash
-cargo run --features bin-scribble-cli --bin scribble-cli -- \
-  --model ./models/ggml-large-v3-turbo.bin \
-  --vad-model ./models/ggml-silero-v6.2.0.bin \
-  --input ./input.wav \
-  --output-type json
-```
-
-### Enable voice activity detection (VAD)
-
-```bash
-cargo run --features bin-scribble-cli --bin scribble-cli -- \
-  --model ./models/ggml-large-v3-turbo.bin \
-  --vad-model ./models/ggml-silero-v6.2.0.bin \
-  --enable-vad \
-  --input ./input.wav
-```
-
-When VAD is enabled:
-
-- non-speech regions are suppressed
-- if no speech is detected, no output is produced
-
-### Specify language explicitly
-
-```bash
-cargo run --features bin-scribble-cli --bin scribble-cli -- \
-  --model ./models/ggml-large-v3-turbo.bin \
-  --vad-model ./models/ggml-silero-v6.2.0.bin \
-  --input ./input.wav \
-  --language en
-```
-
-If `--language` is omitted, Whisper will auto-detect.
-
-### Write output to a file
-
-```bash
-cargo run --features bin-scribble-cli --bin scribble-cli -- \
-  --model ./models/ggml-large-v3-turbo.bin \
-  --vad-model ./models/ggml-silero-v6.2.0.bin \
-  --input ./input.wav \
-  --output-type vtt \
-  > transcript.vtt
-```
-
-### Language modes, cue sizing and SRT
-
-```bash
-cargo run --features bin-scribble-cli --bin scribble-cli -- \
+scribble-cli \
   --model ./models/ggml-large-v3-turbo.bin \
   --vad-model ./models/ggml-silero-v6.2.0.bin \
   --input ./interview.mp4 \
   --lang-mode mixed \
-  --prompt "Egyptian Arabic, technical terms: GitHub, Docker, Kubernetes" \
-  --max-words 6 --max-chars 38 --max-duration-ms 3500 \
   --format srt > interview.srt
 ```
 
-- `--lang-mode ar` pins Arabic, `en` pins English, `mixed` keeps Arabic detection with a bilingual prompt so Latin words stay in Latin script, and `mixed-segment` auto-detects the language per segment.
-- `--format` is an alias of `--output-type`; `srt`, `vtt`, `json` and `txt` are supported.
-- Cue re-segmentation defaults to 7 words, 42 characters and 4000 ms per cue; `--no-resegment` keeps the raw ASR segments.
-- Arabic-dominant lines that mix in Latin letters or digits get a Right-to-Left Mark so Premiere Pro, CapCut and VLC keep the reading order. `--no-fix-bidi` turns that off; `--fix-bidi` states the default explicitly.
+The flags you will reach for most:
+
+| Flag | Meaning |
+| --- | --- |
+| `-m, --model` | Whisper model file (required) |
+| `-v, --vad-model` | Silero VAD model file (required) |
+| `-i, --input` | audio/video file, or `-` to read from stdin |
+| `-o, --output-type`, `--format` | `srt`, `vtt`, `json` or `txt` |
+| `--lang-mode` | `ar`, `en`, `mixed` or `mixed-segment` |
+| `-l, --language` | pin the language; auto-detected when omitted |
+| `--prompt` | initial prompt (names, technical terms) |
+| `--enable-vad` | skip silence |
+| `-t, --enable-translation-to-english` | translate the transcript to English |
+| `--max-words`, `--max-chars`, `--max-duration-ms` | cue re-segmentation (defaults 7 / 42 / 4000) |
+| `--no-resegment` | keep the raw ASR segments |
+| `--no-fix-bidi` | do not add the RTL mark to mixed Arabic lines |
+
+Output goes to stdout by default. `model-downloader --list` shows the known
+model names, and `model-downloader --name large-v3-turbo` downloads one into
+`./models`.
+
+## Build from source
+
+Scribble targets Rust **stable** (see `rust-toolchain.toml`).
+
+```bash
+cargo build --release --features bin-scribble-server   # the studio
+cargo build --release --features bin-scribble-cli      # the CLI
+cargo build --release --features bin-model-downloader  # the model downloader
+```
+
+The helper scripts wrap the same builds:
+
+```bash
+./scripts/build-all.sh
+./scripts/build.sh scribble-cli ./dist
+```
+
+To package the studio as a `.deb` on Linux:
+
+```bash
+bash packaging/linux/build-deb.sh 0.1.2 target/release/scribble-server dist
+```
+
+GPU backends are Cargo features passed through to whisper-rs: `cuda`, `metal`,
+`hipblas`, `vulkan`, `coreml`. They need the matching system toolchain
+installed; see the whisper-rs documentation.
+
+## Requirements
+
+To run a released build:
+
+- Windows 10/11 on x64, or Linux x86_64 with glibc 2.35+ (Ubuntu 22.04+,
+  Debian 12+).
+- About 2 GB of free disk for the models, and a browser for the studio.
+
+To build from source:
+
+- Rust stable with `rustup`.
+- A C/C++ toolchain, `cmake` and `pkg-config` (whisper.cpp is compiled during the
+  build).
+- `libclang` for bindgen.
+- On Linux, `libgomp1` and `libstdc++6` at runtime.
 
 ## Library usage
 
-Scribble is also designed to be embedded as a library.
-
-High-level usage looks like:
+Scribble is also a library you can embed:
 
 ```rust
 use scribble::{Opts, OutputType, Scribble};
@@ -389,54 +186,15 @@ let opts = Opts {
 };
 
 scribble.transcribe(&mut input, &mut output, &opts)?;
-
-let json = String::from_utf8(output)?;
-println!("{json}");
+println!("{}", String::from_utf8(output)?);
 ```
 
-## Goals
+## Development
 
-- [X] Make VAD streaming-capable
-- [X] Support streaming and incremental transcription
-- [X] Select the primary audio track in multi-track video containers
-- [X] Implement a web server
-- [X] Add Prometheus metrics endpoint
-- [X] Add structured logs (tracing)
-- [X] Expand test coverage to 80%+
-
-## Coverage
-
-This project uses [`cargo-llvm-cov`](https://github.com/taiki-e/cargo-llvm-cov) for coverage locally and in CI.
-
-One-time setup:
-
-```bash
-rustup component add llvm-tools-preview
-cargo install cargo-llvm-cov
-```
-
-Run coverage locally:
-
-```bash
-# Print a summary to stdout
-cargo llvm-cov --features bin-scribble-cli,bin-model-downloader,bin-scribble-server --all-targets
-
-# Generate an HTML report (writes to ./target/llvm-cov/html)
-cargo llvm-cov --features bin-scribble-cli,bin-model-downloader,bin-scribble-server --all-targets --html
-```
-
-## Status
-
-Scribble is under active development. The API is not yet stable, but the foundations are in place and evolving quickly.
-
-Release notes live in `CHANGELOG.md` (and GitHub Releases).
-
-## Contributing
-
-See [`STYLEGUIDE.md`](STYLEGUIDE.md) for code style, verification conventions, and repo-level checklists.
+See [`STYLEGUIDE.md`](STYLEGUIDE.md) for code style and repo checks, and
+[`CONTRIBUTING.md`](CONTRIBUTING.md) for how to propose changes. Release notes
+live in [`CHANGELOG.md`](CHANGELOG.md) and on the releases page.
 
 ## License
 
-MIT
-
-![footer](https://github.com/itsmontoya/scribble/blob/main/footer.png?raw=true "Scribble footer")
+MIT. See [`LICENSE`](LICENSE).
