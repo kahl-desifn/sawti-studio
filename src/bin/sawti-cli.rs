@@ -199,7 +199,10 @@ mod tests {
         assert_eq!(params.input, "-");
         assert!(matches!(params.output_type, OutputType::Vtt));
         assert!(!params.enable_voice_activity_detection);
-        assert!(params.vad_enabled(), "VAD is on by default, like the server");
+        assert!(
+            params.vad_enabled(),
+            "VAD is on by default, like the server"
+        );
         assert!(!params.enable_translation_to_english);
         assert!(params.language.is_none());
         assert!(params.lang_mode.is_none());
