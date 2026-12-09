@@ -100,8 +100,18 @@ jobs:
   linux:
     name: linux-deb
     runs-on: ubuntu-latest
+    # Build inside Ubuntu 22.04 on purpose: the binary then only needs glibc 2.35,
+    # so the .deb installs on Ubuntu 22.04+ and Debian 12+. Building on the 24.04
+    # runner bakes in GLIBC_2.38 symbols that those older systems do not have.
+    container: ubuntu:22.04
 
     steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git build-essential pkg-config cmake libclang-dev
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -123,6 +133,18 @@ jobs:
 
       - name: Build studio
         run: cargo build --release --locked --features bin-scribble-server
+
+      - name: Check the glibc floor
+        run: |
+          # The package must install on Ubuntu 22.04 (glibc 2.35). Fail loudly if the
+          # binary picked up a newer symbol version, so a runner upgrade cannot
+          # silently break older distros again.
+          need=$(objdump -T target/release/scribble-server | grep -o 'GLIBC_2\.[0-9]*' | sort -uV | tail -1 | sed 's/GLIBC_//')
+          echo "highest glibc symbol version: ${need:-none}"
+          if [ -n "$need" ] && [ "$(printf '%s\n2.35\n' "$need" | sort -V | tail -1)" != "2.35" ]; then
+            echo "::error::binary requires glibc $need but the package targets 2.35"
+            exit 1
+          fi
 
       - name: Package .deb
         run: bash packaging/linux/build-deb.sh "$VERSION" target/release/scribble-server dist
@@ -192,6 +214,9 @@ jobs:
             background:
 
                 systemctl --user enable --now scribble-studio
+
+            The package is built against glibc 2.35, so it works on Ubuntu 22.04
+            or newer and on Debian 12 or newer.
         run: |
           {
             printf '%s\n' "$NOTES"
