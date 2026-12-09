@@ -26,7 +26,7 @@ run_one() {
   out=$(mktemp)
   local start end
   start=$(date +%s%N)
-  if ! $prefix "$bin" -m "$models_dir/$name" -v "$vad" -i "$clip" -o json >"$out" 2>/dev/null; then
+  if ! $prefix "$bin" -m "$models_dir/$name" -v "$vad" -i "$clip" -o json >"$out"; then
     echo "| $name | $tag | - | failed | - | - | - |"
     rm -f "$out"
     return
