@@ -1,0 +1,39 @@
+name: Model benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: "Space separated model files to benchmark"
+        required: false
+        default: "ggml-tiny.bin ggml-base.bin ggml-small.bin ggml-medium.bin ggml-large-v3-turbo.bin"
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    name: Benchmark models
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Build the CLI
+        run: cargo build --release --features bin-sawti-cli
+      - name: Download models
+        run: |
+          set -euo pipefail
+          mkdir -p models
+          curl -sSL -o models/ggml-silero-v6.2.0.bin https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin
+          for model in ${{ inputs.models }}; do
+            curl -sSL -o "models/$model" "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$model"
+          done
+          ls -lh models
+      - name: Run the benchmark
+        run: bash bench/run.sh models ${{ inputs.models }} | tee bench.md
+      - name: Publish the table
+        run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
