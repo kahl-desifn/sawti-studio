@@ -158,20 +158,10 @@ jobs:
           cd dist
           sha256sum *.exe *.deb > SHA256SUMS.txt
           cat SHA256SUMS.txt
-          ls -la
 
-      - name: Publish
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-          name: scribble ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-          draft: false
-          prerelease: false
-          files: |
-            dist/*.exe
-            dist/*.deb
-            dist/SHA256SUMS.txt
-          body: |
+      - name: Write release notes
+        env:
+          NOTES: |
             Local speech-to-text for audio and video. Everything runs on your machine.
 
             ## Windows
@@ -202,7 +192,22 @@ jobs:
             background:
 
                 systemctl --user enable --now scribble-studio
+        run: |
+          {
+            printf '%s\n' "$NOTES"
+            printf '\n## Checksums\n\n```\n'
+            cat dist/SHA256SUMS.txt
+            printf '```\n'
+          } > dist/release-notes.md
 
-            ## Checksums
-
-            `SHA256SUMS.txt` holds the hash of every file above.
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          name: scribble ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          draft: false
+          prerelease: false
+          body_path: dist/release-notes.md
+          files: |
+            dist/*.exe
+            dist/*.deb
