@@ -1,5 +1,5 @@
 [package]
-name = "scribble"
+name = "sawti"
 version = "0.5.4"
 edition = "2024"
 rust-version = "1.85"
@@ -18,19 +18,19 @@ include = [
   "banner.png",
   "footer.png",
   "demo/**",
+  "docs/**",
 ]
 
-description = "High-level Rust API for audio transcription using Whisper"
+description = "Local speech-to-text studio for audio and video, built on Whisper"
 license = "MIT"
-repository = "https://github.com/itsmontoya/scribble"
-documentation = "https://docs.rs/scribble"
+repository = "https://github.com/kahl-desifn/sawti-studio"
 readme = "README.md"
-authors = ["Josh Montoya <josh@montoya.io>"]
+authors = ["Josh Montoya <josh@montoya.io>", "Khalil <khali.design@proton.me>"]
 keywords = ["whisper", "transcription", "speech-to-text"]
 categories = ["multimedia::audio"]
 
 [package.metadata.docs.rs]
-features = ["bin-scribble-cli", "bin-model-downloader", "bin-scribble-server"]
+features = ["bin-sawti-cli", "bin-model-downloader", "bin-sawti-server"]
 
 [dependencies]
 anyhow = "1"
@@ -85,9 +85,9 @@ cli = ["dep:clap"]
 logging = ["dep:tracing-subscriber"]
 
 # Binary feature groups.
-bin-scribble-cli = ["cli", "logging"]
+bin-sawti-cli = ["cli", "logging"]
 bin-model-downloader = ["cli", "dep:indicatif", "dep:reqwest"]
-bin-scribble-server = [
+bin-sawti-server = [
   "cli",
   "logging",
   "dep:axum",
@@ -108,9 +108,9 @@ vulkan = ["whisper-rs/vulkan"]
 coreml = ["whisper-rs/coreml"]
 
 [[bin]]
-name = "scribble-cli"
-path = "src/bin/scribble-cli.rs"
-required-features = ["bin-scribble-cli"]
+name = "sawti-cli"
+path = "src/bin/sawti-cli.rs"
+required-features = ["bin-sawti-cli"]
 
 [[bin]]
 name = "model-downloader"
@@ -118,9 +118,9 @@ path = "src/bin/model-downloader.rs"
 required-features = ["bin-model-downloader"]
 
 [[bin]]
-name = "scribble-server"
-path = "src/bin/scribble-server/main.rs"
-required-features = ["bin-scribble-server"]
+name = "sawti-server"
+path = "src/bin/sawti-server/main.rs"
+required-features = ["bin-sawti-server"]
 
 [profile.release]
 codegen-units = 1

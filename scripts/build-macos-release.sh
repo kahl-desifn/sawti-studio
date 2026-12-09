@@ -9,7 +9,7 @@ set -euo pipefail
 # Usage:
 #   ./scripts/build-macos-release.sh
 #   ./scripts/build-macos-release.sh --tag v0.0.3
-#   ./scripts/build-macos-release.sh --bin scribble-cli --bin model-downloader
+#   ./scripts/build-macos-release.sh --bin sawti-cli --bin model-downloader
 #   ./scripts/build-macos-release.sh --target aarch64-apple-darwin
 #   ./scripts/build-macos-release.sh --no-upload
 #
@@ -28,7 +28,7 @@ ARCH_LABEL="arm64"
 NO_UPLOAD="false"
 CLEAN="false"
 BINS=()
-ALL_FEATURES="bin-scribble-cli,bin-model-downloader,bin-scribble-server"
+ALL_FEATURES="bin-sawti-cli,bin-model-downloader,bin-sawti-server"
 
 usage() {
   sed -n '1,120p' "$0" | sed 's/^# \{0,1\}//'

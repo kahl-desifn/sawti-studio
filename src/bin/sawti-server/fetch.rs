@@ -119,7 +119,7 @@ fn platform_models_dir() -> Result<PathBuf> {
         }
     };
 
-    Ok(base.join("scribble-studio").join("models"))
+    Ok(base.join("sawti-studio").join("models"))
 }
 
 /// Download one model into `dir`, printing progress on the console.
@@ -135,7 +135,7 @@ fn download(file: &ModelFile, dir: &Path) -> Result<PathBuf> {
     println!("  {}", file.url);
 
     let client = Client::builder()
-        .user_agent("scribble-studio")
+        .user_agent("sawti-studio")
         .build()
         .context("build HTTP client")?;
 

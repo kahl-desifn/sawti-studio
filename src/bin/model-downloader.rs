@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 #[derive(Parser, Debug)]
 #[command(name = "model-downloader")]
-#[command(about = "Download Whisper and VAD models for Scribble", long_about = None)]
+#[command(about = "Download Whisper and VAD models for Sawti", long_about = None)]
 struct Args {
     /// List supported model names and exit.
     #[arg(long)]
@@ -294,7 +294,7 @@ fn main() -> Result<()> {
     println!("    {}", spec.url);
 
     let client = Client::builder()
-        .user_agent("scribble-model-downloader")
+        .user_agent("sawti-model-downloader")
         .build()
         .context("failed to build HTTP client")?;
 

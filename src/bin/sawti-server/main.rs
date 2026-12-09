@@ -33,7 +33,7 @@ mod metrics;
 mod models;
 
 use jobs::{Cue, ExportFormat, JobData, JobEncoder, JobSnapshot, JobState, JobStore};
-use scribble::{LanguageMode, Opts, OutputType, Scribble, SegmenterConfig, WhisperBackend};
+use sawti::{LanguageMode, Opts, OutputType, Sawti, SegmenterConfig, WhisperBackend};
 
 type BodyDataStream = BoxStream<'static, std::result::Result<Bytes, axum::Error>>;
 
@@ -41,7 +41,7 @@ type BodyDataStream = BoxStream<'static, std::result::Result<Bytes, axum::Error>
 const JOB_RETENTION: Duration = Duration::from_secs(6 * 60 * 60);
 
 #[derive(Parser, Debug)]
-#[command(name = "scribble-server")]
+#[command(name = "sawti-server")]
 #[command(about = "HTTP server and local studio UI for audio/video transcription")]
 struct Params {
     /// Path(s) to whisper.cpp model file(s) (e.g. `ggml-large-v3.bin`).
@@ -88,7 +88,7 @@ struct Params {
 /// download), so the failure is kept here and shown in the UI instead of
 /// taking the process down.
 struct Engine {
-    scribble: Option<Arc<Scribble<WhisperBackend>>>,
+    sawti: Option<Arc<Sawti<WhisperBackend>>>,
     models_dir: PathBuf,
     model_keys: Vec<String>,
     default_model_key: Option<String>,
@@ -137,7 +137,7 @@ impl Engine {
             let init_error = format!("no whisper model (*.bin) found in {}", models_dir.display());
 
             return Self {
-                scribble: None,
+                sawti: None,
                 models_dir,
                 model_keys,
                 default_model_key,
@@ -148,9 +148,9 @@ impl Engine {
 
         let vad = vad_model_path.clone().unwrap_or_default();
 
-        match Scribble::new(model_paths.clone(), vad) {
-            Ok(scribble) => Self {
-                scribble: Some(Arc::new(scribble)),
+        match Sawti::new(model_paths.clone(), vad) {
+            Ok(sawti) => Self {
+                sawti: Some(Arc::new(sawti)),
                 models_dir,
                 model_keys,
                 default_model_key,
@@ -158,7 +158,7 @@ impl Engine {
                 init_error: None,
             },
             Err(err) => Self {
-                scribble: None,
+                sawti: None,
                 models_dir,
                 model_keys,
                 default_model_key,
@@ -291,10 +291,10 @@ impl IntoResponse for AppError {
 
 #[tokio::main]
 async fn main() {
-    scribble::init_logging();
+    sawti::init_logging();
 
     if let Err(err) = run().await {
-        error!(error = ?err, "scribble-server failed");
+        error!(error = ?err, "sawti-server failed");
         std::process::exit(1);
     }
 }
@@ -331,7 +331,7 @@ async fn run() -> Result<()> {
 
     let engine = Arc::new(Engine::load(&params));
 
-    match (&engine.scribble, &engine.init_error) {
+    match (&engine.sawti, &engine.init_error) {
         (Some(_), _) => info!(
             models = ?engine.model_keys,
             vad = ?engine.vad_model_path,
@@ -400,7 +400,7 @@ async fn run() -> Result<()> {
 
     info!(%addr, %url, "listening");
 
-    println!("scribble studio: {url}");
+    println!("sawti studio: {url}");
     println!("  models: {}", engine.models_dir.display());
     if let Some(err) = &engine.init_error {
         println!("  models not loaded: {err}");
@@ -438,7 +438,7 @@ async fn status(State(state): State<AppState>) -> Json<StatusResponse> {
     let engine = &state.engine;
 
     Json(StatusResponse {
-        ready: engine.scribble.is_some(),
+        ready: engine.sawti.is_some(),
         version: env!("CARGO_PKG_VERSION"),
         models_dir: engine.models_dir.display().to_string(),
         models: engine.model_keys.clone(),
@@ -546,7 +546,7 @@ async fn create_job(
     State(state): State<AppState>,
     mut multipart: Multipart,
 ) -> std::result::Result<Json<JobSnapshot>, AppError> {
-    let Some(scribble) = state.engine.scribble.clone() else {
+    let Some(sawti) = state.engine.sawti.clone() else {
         return Err(AppError::service_unavailable(
             state
                 .engine
@@ -574,7 +574,7 @@ async fn create_job(
                     filename = file_name.to_owned();
                 }
 
-                let path = std::env::temp_dir().join(format!("scribble-upload-{id}"));
+                let path = std::env::temp_dir().join(format!("sawti-upload-{id}"));
                 let mut file = tokio::fs::File::create(&path).await.map_err(|err| {
                     AppError::internal(format!("could not store the upload: {err}"))
                 })?;
@@ -665,7 +665,7 @@ async fn create_job(
             let mut encoder = JobEncoder::new(encoder_job);
             let input = std::fs::File::open(&input_path).context("re-open the uploaded file")?;
 
-            scribble.transcribe_to_encoder(input, &opts, &mut encoder)?;
+            sawti.transcribe_to_encoder(input, &opts, &mut encoder)?;
 
             Ok(())
         })
@@ -832,7 +832,7 @@ async fn transcribe(
     Query(query): Query<TranscribeQuery>,
     body: Body,
 ) -> std::result::Result<Response, AppError> {
-    let Some(scribble) = state.engine.scribble.clone() else {
+    let Some(sawti) = state.engine.sawti.clone() else {
         return Err(AppError::service_unavailable(
             state
                 .engine
@@ -903,7 +903,7 @@ async fn transcribe(
     tokio::task::spawn_blocking(move || {
         let mut writer = SyncIoBridge::new(out_tx);
         let input = SyncIoBridge::new(input_reader);
-        let res = scribble
+        let res = sawti
             .transcribe(input, &mut writer, &opts)
             .map_err(|err| err.to_string());
         let _ = done_tx.send(res);

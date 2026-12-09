@@ -7,7 +7,7 @@ use super::VadProcessor;
 /// Streaming VAD adapter.
 ///
 /// Buffers audio into analysis windows (with a small holdback tail) so VAD decisions have enough
-/// context to detect speech and apply padding, while still allowing Scribble to feed the backend
+/// context to detect speech and apply padding, while still allowing Sawti to feed the backend
 /// incrementally.
 ///
 /// This type is an internal building block. The public, receiver-like surface area is

@@ -12,7 +12,7 @@ use crate::audio_pipeline::TARGET_SAMPLE_RATE;
 ///
 /// Format requirements:
 /// - Mono (1 channel)
-/// - Scribble's target sample rate
+/// - Sawti's target sample rate
 ///
 /// Rationale:
 /// - enforcing constraints here keeps downstream transcription simple and predictable

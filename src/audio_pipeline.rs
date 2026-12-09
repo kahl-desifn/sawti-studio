@@ -1,9 +1,9 @@
-//! Audio normalization pipeline for Scribble.
+//! Audio normalization pipeline for Sawti.
 //!
 //! Responsibilities:
 //! - Convert Symphonia-decoded PCM into interleaved `f32`
 //! - Downmix to mono
-//! - Resample to Scribble’s target sample rate (when needed)
+//! - Resample to Sawti’s target sample rate (when needed)
 //! - Emit fixed-size chunks via a callback (incremental consumption)
 //!
 //! Notes:
@@ -18,7 +18,7 @@ use rubato::{
 };
 use symphonia::core::audio::GenericAudioBufferRef;
 
-/// Scribble's target mono sample rate (Hz).
+/// Sawti's target mono sample rate (Hz).
 pub const TARGET_SAMPLE_RATE: u32 = 16_000;
 
 /// A small stateful pipeline that converts decoded audio into mono 16 kHz `f32` chunks.

@@ -15,8 +15,8 @@
 
 ## Testing
 - [ ] cargo fmt --all -- --check
-- [ ] cargo clippy --all-targets --features bin-scribble-cli,bin-model-downloader,bin-scribble-server -- -D warnings
-- [ ] cargo check --features bin-scribble-cli,bin-model-downloader,bin-scribble-server
+- [ ] cargo clippy --all-targets --features bin-sawti-cli,bin-model-downloader,bin-sawti-server -- -D warnings
+- [ ] cargo check --features bin-sawti-cli,bin-model-downloader,bin-sawti-server
 - [ ] ./scripts/test-all.sh
 - [ ] Cargo.lock updated (if dependencies changed)
 

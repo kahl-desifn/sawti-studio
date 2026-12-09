@@ -1,7 +1,7 @@
 //! Incremental, segment-driven transcription over a growing sample buffer.
 //!
 //! This module provides a small adapter that:
-//! - buffers decoded mono samples at Scribble's target sample rate
+//! - buffers decoded mono samples at Sawti's target sample rate
 //! - runs Whisper once the buffer reaches a minimum duration
 //! - emits the first completed segment
 //! - advances the buffer by that segment’s end timestamp

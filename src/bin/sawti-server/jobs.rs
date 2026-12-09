@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use scribble::{
-    JsonArrayEncoder, Result as ScribbleResult, Segment, SegmentEncoder, SrtEncoder, TxtEncoder,
+use sawti::{
+    JsonArrayEncoder, Result as SawtiResult, Segment, SegmentEncoder, SrtEncoder, TxtEncoder,
     VttEncoder,
 };
 use serde::Serialize;
@@ -199,7 +199,7 @@ impl JobEncoder {
 }
 
 impl SegmentEncoder for JobEncoder {
-    fn write_segment(&mut self, segment: &Segment) -> ScribbleResult<()> {
+    fn write_segment(&mut self, segment: &Segment) -> SawtiResult<()> {
         let text = segment.text.trim();
 
         if text.is_empty() {
@@ -222,7 +222,7 @@ impl SegmentEncoder for JobEncoder {
         Ok(())
     }
 
-    fn close(&mut self) -> ScribbleResult<()> {
+    fn close(&mut self) -> SawtiResult<()> {
         Ok(())
     }
 }
@@ -267,8 +267,8 @@ impl ExportFormat {
 }
 
 /// Render edited cues through the same encoders the CLI uses, so a download
-/// matches what `scribble-cli` would have written.
-pub fn render(cues: &[Cue], format: ExportFormat, fix_bidi: bool) -> ScribbleResult<Vec<u8>> {
+/// matches what `sawti-cli` would have written.
+pub fn render(cues: &[Cue], format: ExportFormat, fix_bidi: bool) -> SawtiResult<Vec<u8>> {
     let mut out = Vec::<u8>::new();
 
     {
@@ -415,8 +415,8 @@ mod tests {
         let protected = String::from_utf8(render(&cues, ExportFormat::Srt, true).expect("render"))
             .expect("utf8");
 
-        assert!(!plain.contains(scribble::bidi::RLM));
-        assert!(protected.contains(scribble::bidi::RLM));
+        assert!(!plain.contains(sawti::bidi::RLM));
+        assert!(protected.contains(sawti::bidi::RLM));
     }
 
     #[test]

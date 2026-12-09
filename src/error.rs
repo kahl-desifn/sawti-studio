@@ -3,10 +3,10 @@ use std::fmt;
 
 use thiserror::Error;
 
-/// Scribble's crate-wide result type.
+/// Sawti's crate-wide result type.
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// Scribble's crate-wide error type.
+/// Sawti's crate-wide error type.
 ///
 /// This is intentionally decoupled from `anyhow` so downstream libraries aren't forced to
 /// adopt `anyhow` in their own public APIs.

@@ -2,9 +2,9 @@ use crate::Result;
 use crate::opts::Opts;
 use crate::segment_encoder::SegmentEncoder;
 
-/// Pluggable ASR backend used by [`crate::Scribble`].
+/// Pluggable ASR backend used by [`crate::Sawti`].
 ///
-/// A backend is responsible for turning mono `f32` samples at Scribble's target sample rate into `Segment`s written via a
+/// A backend is responsible for turning mono `f32` samples at Sawti's target sample rate into `Segment`s written via a
 /// [`SegmentEncoder`].
 ///
 /// Backends may choose to implement streaming/incremental emission by returning a stream object
@@ -42,7 +42,7 @@ pub trait Backend {
 
 /// Streaming transcription interface returned by [`Backend::create_stream`].
 pub trait BackendStream {
-    /// Consume a new chunk of mono `f32` samples at Scribble's target sample rate.
+    /// Consume a new chunk of mono `f32` samples at Sawti's target sample rate.
     ///
     /// Returning `Ok(false)` signals "stop early".
     fn on_samples(&mut self, samples_16k_mono: &[f32]) -> Result<bool>;

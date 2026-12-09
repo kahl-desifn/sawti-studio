@@ -1,7 +1,7 @@
 //! The web UI assets, compiled into the binary.
 //!
 //! Keeping the three files in `web/` and embedding them with `include_str!`
-//! means a released `scribble-server.exe` is genuinely standalone: there is no
+//! means a released `sawti-server.exe` is genuinely standalone: there is no
 //! `static/` folder to ship or lose.
 
 use axum::http::header;

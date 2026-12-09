@@ -59,8 +59,8 @@ Testing expectations:
 When making code changes, we run the following before considering a change complete:
 
 - `cargo fmt --all -- --check`
-- `cargo clippy --all-targets --features bin-scribble-cli,bin-model-downloader,bin-scribble-server -- -D warnings`
-- `cargo check --features bin-scribble-cli,bin-model-downloader,bin-scribble-server`
+- `cargo clippy --all-targets --features bin-sawti-cli,bin-model-downloader,bin-sawti-server -- -D warnings`
+- `cargo check --features bin-sawti-cli,bin-model-downloader,bin-sawti-server`
 - `./scripts/test-all.sh`
 
 We treat formatting and clippy warnings as part of the API contract, not optional hygiene.

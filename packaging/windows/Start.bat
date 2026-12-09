@@ -1,10 +1,10 @@
 @echo off
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
-title scribble studio
+title sawti studio
 
 echo.
-echo   scribble studio
+echo   sawti studio
 echo   ---------------
 echo.
 
@@ -36,7 +36,7 @@ echo   Starting. Your browser will open in a moment.
 echo   Keep this window open while you work; close it to stop the server.
 echo.
 
-"scribble-server.exe" %*
+"sawti-server.exe" %*
 if errorlevel 1 goto :failed
 exit /b 0
 
