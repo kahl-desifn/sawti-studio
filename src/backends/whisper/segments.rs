@@ -59,7 +59,8 @@ fn segment_seconds_from_tokens_or_fallback(
 
     for token in tokens {
         // Filter out whisper special/control tokens (commonly formatted like `[_BEG_]`, `[_TT_50]`).
-        if token.text.starts_with("[_") && token.text.ends_with("_]") {
+        let control = token.text.trim();
+        if control.starts_with("[_") && control.ends_with(']') {
             continue;
         }
 

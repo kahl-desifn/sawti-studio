@@ -51,8 +51,12 @@ struct Word {
 }
 
 /// True for whisper control tokens such as `[_BEG_]` or `[_TT_50]`.
+///
+/// Timestamp tokens end in the digits of the timestamp, not in `_]`, so the
+/// closing bracket alone marks the token.
 fn is_control_token(text: &str) -> bool {
-    text.starts_with("[_") && text.ends_with("_]")
+    let text = text.trim();
+    text.starts_with("[_") && text.ends_with(']')
 }
 
 /// Merge tokens into words.
