@@ -28,7 +28,7 @@ fn run() -> Result<()> {
     let opts = Opts {
         model_key: None,
         enable_translate_to_english: params.enable_translation_to_english,
-        enable_voice_activity_detection: params.vad_enabled(),
+        enable_voice_activity_detection: params.enable_voice_activity_detection,
         language: params.language.clone(),
         language_mode: params.lang_mode,
         initial_prompt: params.prompt.clone(),
@@ -175,13 +175,6 @@ struct Params {
         default_value_t = false
     )]
     pub enable_translation_to_english: bool,
-}
-
-impl Params {
-    /// VAD is on by default so the CLI matches the server; `--no-vad` is the only way off.
-    fn vad_enabled(&self) -> bool {
-        !self.no_vad
-    }
 }
 
 #[cfg(test)]

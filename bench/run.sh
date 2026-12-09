@@ -43,13 +43,13 @@ run_one() {
 
 for model in "${models[@]}"; do
   run_one "$model" bench/fixtures/jfk.wav bench/refs/en.txt en ""
-  run_one "$model" bench/fixtures/ar_fatiha.wav bench/refs/ar.txt ar ""
+  run_one "$model" bench/fixtures/ar_fatiha.wav bench/refs/ar.txt ar "" --enable-vad
   # VAD is on by default, so `ar` is the shipped path and `ar-no-vad` is the
   # old CLI behaviour kept next to it for comparison.
   run_one "$model" bench/fixtures/ar_fatiha.wav bench/refs/ar.txt ar-no-vad "" --no-vad
   # A second Arabic clip: a different speaker reading a Wikipedia article, so a
   # VAD change cannot be judged on one recording.
-  run_one "$model" bench/fixtures/ar_article.wav bench/refs/ar_article.txt ar2 ""
+  run_one "$model" bench/fixtures/ar_article.wav bench/refs/ar_article.txt ar2 "" --enable-vad
   run_one "$model" bench/fixtures/ar_article.wav bench/refs/ar_article.txt ar2-no-vad "" --no-vad
 done
 
