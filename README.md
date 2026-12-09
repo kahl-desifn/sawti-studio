@@ -1,3 +1,11 @@
+![Scribble: local speech-to-text for audio and video](docs/banner.png)
+
+[![CI](https://github.com/kahl-desifn/scribble/actions/workflows/ci.yaml/badge.svg)](https://github.com/kahl-desifn/scribble/actions/workflows/ci.yaml)
+[![Latest release](https://img.shields.io/github/v/release/kahl-desifn/scribble)](https://github.com/kahl-desifn/scribble/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/kahl-desifn/scribble)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-blue)](https://github.com/kahl-desifn/scribble/releases/latest)
+[![Rust](https://img.shields.io/badge/rust-stable-orange)](https://www.rust-lang.org/)
+
 # Scribble
 
 Local speech-to-text for audio and video. Everything runs on your machine: no
@@ -5,6 +13,17 @@ uploads, no account, no API key.
 
 Scribble is a Rust transcription engine built on Whisper, with a browser studio
 for editing transcripts, a CLI, an HTTP server and a library you can embed.
+
+## Demo
+
+![scribble studio: upload a clip, transcribe it, review the cues](docs/demo.gif)
+
+Drop a file, pick the language, press **Transcribe**, then review the cues beside
+the player, edit them inline, and export SRT, VTT, JSON or TXT.
+
+The clip is the 7-second JFK sample that ships with whisper.cpp, transcribed with
+the `ggml-tiny` model on a single CPU core, which is why the timer reads 47
+seconds. On a normal desktop the same file takes a second or two.
 
 ## Download & install
 
