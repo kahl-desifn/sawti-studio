@@ -92,7 +92,7 @@ jobs:
     needs: tag_and_release
     runs-on: ubuntu-latest
     env:
-      ALL_FEATURES: bin-scribble-cli,bin-model-downloader,bin-scribble-server
+      ALL_FEATURES: bin-sawti-cli,bin-model-downloader,bin-sawti-server
 
     steps:
       - name: Checkout tag

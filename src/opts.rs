@@ -105,7 +105,9 @@ impl Opts {
         match self.language_mode {
             Some(mode) => mode.resolve(self.initial_prompt.as_deref()).into_resolved(),
             None => ResolvedLanguage {
-                language: self.language.clone(),
+                // Whisper needs the literal "auto": a null language makes it
+                // emit no segments at all.
+                language: Some(self.language.clone().unwrap_or_else(|| "auto".to_owned())),
                 initial_prompt: self
                     .initial_prompt
                     .clone()
@@ -160,9 +162,9 @@ mod tests {
     }
 
     #[test]
-    fn no_language_detects_per_window() {
+    fn no_language_asks_whisper_for_auto_and_detects_per_window() {
         let resolved = Opts::default().resolved_language();
-        assert_eq!(resolved.language, None);
+        assert_eq!(resolved.language.as_deref(), Some("auto"));
         assert!(resolved.detect_per_window);
     }
 

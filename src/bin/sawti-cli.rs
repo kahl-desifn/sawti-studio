@@ -1,4 +1,4 @@
-// src/bin/scribble-cli.rs
+// src/bin/sawti-cli.rs
 
 use anyhow::{Context, Result};
 use clap::Parser;
@@ -6,13 +6,13 @@ use std::fs::File;
 use std::io::{self, Read};
 use tracing::error;
 
-use scribble::{LanguageMode, Opts, OutputType, Scribble};
+use sawti::{LanguageMode, Opts, OutputType, Sawti};
 
 fn main() {
-    scribble::init_logging();
+    sawti::init_logging();
 
     if let Err(err) = run() {
-        error!(error = ?err, "scribble-cli failed");
+        error!(error = ?err, "sawti-cli failed");
         std::process::exit(1);
     }
 }
@@ -36,7 +36,7 @@ fn run() -> Result<()> {
         // scripts that would rather be loud about it than rely on the default.
         fix_bidi: params.fix_bidi || !params.no_fix_bidi,
         resegment_subtitles: !params.no_resegment,
-        segmenter: scribble::SegmenterConfig {
+        segmenter: sawti::SegmenterConfig {
             max_words_per_line: params.max_words,
             max_chars_per_line: params.max_chars,
             max_duration_ms: params.max_duration_ms,
@@ -54,12 +54,12 @@ fn run() -> Result<()> {
 
     // Load the Whisper + VAD models (expensive).
     //
-    // `Scribble::new` validates both model paths, so once this succeeds, we know the backend
+    // `Sawti::new` validates both model paths, so once this succeeds, we know the backend
     // is ready for repeated transcriptions.
-    let scribble = Scribble::new([params.model_path], params.vad_model_path)?;
+    let sawti = Sawti::new([params.model_path], params.vad_model_path)?;
 
     // Stream transcription output to stdout.
-    scribble
+    sawti
         .transcribe(input, io::stdout(), &opts)
         .context("transcription failed")?;
 
@@ -84,9 +84,9 @@ fn open_input(path: &str) -> Result<Box<dyn Read + Send>> {
     }
 }
 
-/// CLI parameters for `scribble`.
+/// CLI parameters for `sawti`.
 #[derive(Parser, Debug)]
-#[command(name = "scribble")]
+#[command(name = "sawti")]
 #[command(about = "A bilingual (Arabic/English) transcription CLI (audio or video input)")]
 struct Params {
     /// Path to a whisper.cpp model file (e.g. `ggml-large-v3-turbo.bin`).
@@ -100,8 +100,8 @@ struct Params {
     /// Input media path (audio or video), or "-" to read from stdin.
     ///
     /// Examples:
-    ///   scribble -i samples/sintel_trailer-480p.mp4 ...
-    ///   cat samples/audio.mp3 | scribble -i - ...
+    ///   sawti -i samples/sintel_trailer-480p.mp4 ...
+    ///   cat samples/audio.mp3 | sawti -i - ...
     #[arg(short = 'i', long = "input", required = true)]
     pub input: String,
 
@@ -179,7 +179,7 @@ mod tests {
 
     #[test]
     fn params_parses_with_defaults() {
-        let params = parse(&["scribble", "-m", "model.bin", "-v", "vad.bin", "-i", "-"]);
+        let params = parse(&["sawti", "-m", "model.bin", "-v", "vad.bin", "-i", "-"]);
 
         assert_eq!(params.input, "-");
         assert!(matches!(params.output_type, OutputType::Vtt));
@@ -196,7 +196,7 @@ mod tests {
     #[test]
     fn params_parses_all_flags() {
         let params = parse(&[
-            "scribble",
+            "sawti",
             "-m",
             "model.bin",
             "-v",
@@ -231,7 +231,7 @@ mod tests {
     #[test]
     fn params_accepts_fix_bidi_and_the_format_alias() {
         let params = parse(&[
-            "scribble",
+            "sawti",
             "-m",
             "model.bin",
             "-v",
@@ -251,7 +251,7 @@ mod tests {
     #[test]
     fn fix_bidi_and_no_fix_bidi_conflict() {
         let err = Params::try_parse_from([
-            "scribble",
+            "sawti",
             "-m",
             "model.bin",
             "-v",
@@ -267,19 +267,17 @@ mod tests {
 
     #[test]
     fn format_alias_accepts_srt_and_txt() {
-        let srt = parse(&[
-            "scribble", "-m", "m", "-v", "v", "-i", "-", "--format", "srt",
-        ]);
+        let srt = parse(&["sawti", "-m", "m", "-v", "v", "-i", "-", "--format", "srt"]);
         assert!(matches!(srt.output_type, OutputType::Srt));
 
-        let txt = parse(&["scribble", "-m", "m", "-v", "v", "-i", "-", "-o", "txt"]);
+        let txt = parse(&["sawti", "-m", "m", "-v", "v", "-i", "-", "-o", "txt"]);
         assert!(matches!(txt.output_type, OutputType::Txt));
     }
 
     #[test]
     fn invalid_language_mode_is_rejected() {
         let err = Params::try_parse_from([
-            "scribble",
+            "sawti",
             "-m",
             "m",
             "-v",

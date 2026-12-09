@@ -3,28 +3,28 @@ set -euo pipefail
 
 # scripts/build.sh
 #
-# Build a single Scribble binary and copy it to an output directory.
+# Build a single Sawti binary and copy it to an output directory.
 #
 # Usage:
 #   ./scripts/build.sh <binary> [output_dir]
 #
 # Examples:
-#   ./scripts/build.sh scribble-cli
-#   ./scripts/build.sh scribble-server ./dist
+#   ./scripts/build.sh sawti-cli
+#   ./scripts/build.sh sawti-server ./dist
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 usage() {
   cat <<'EOF'
-Build a single Scribble binary and copy it to an output directory.
+Build a single Sawti binary and copy it to an output directory.
 
 Usage:
   ./scripts/build.sh <binary> [output_dir]
 
 Examples:
-  ./scripts/build.sh scribble-cli
-  ./scripts/build.sh scribble-server ./dist
+  ./scripts/build.sh sawti-cli
+  ./scripts/build.sh sawti-server ./dist
 EOF
 }
 
@@ -51,11 +51,11 @@ need_cmd cargo
 
 FEATURES=""
 case "$BIN" in
-  scribble-cli) FEATURES="bin-scribble-cli" ;;
-  scribble-server) FEATURES="bin-scribble-server" ;;
+  sawti-cli) FEATURES="bin-sawti-cli" ;;
+  sawti-server) FEATURES="bin-sawti-server" ;;
   model-downloader) FEATURES="bin-model-downloader" ;;
   *)
-    die "unknown binary: $BIN (expected: scribble-cli, scribble-server, model-downloader)"
+    die "unknown binary: $BIN (expected: sawti-cli, sawti-server, model-downloader)"
     ;;
 esac
 

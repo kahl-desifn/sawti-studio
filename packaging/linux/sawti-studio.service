@@ -1,0 +1,13 @@
+[Unit]
+Description=Sawti Studio transcription server
+Documentation=https://github.com/kahl-desifn/sawti-studio
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/sawti-studio --no-browser
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

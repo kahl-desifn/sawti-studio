@@ -27,37 +27,37 @@ fn build_metrics() -> Result<Metrics> {
 
     let http_requests_total = IntCounterVec::new(
         PromOpts::new(
-            "scribble_http_requests_total",
-            "Total HTTP requests served by scribble-server.",
+            "sawti_http_requests_total",
+            "Total HTTP requests served by sawti-server.",
         ),
         &["status"],
     )
-    .context("invalid definition for scribble_http_requests_total")?;
+    .context("invalid definition for sawti_http_requests_total")?;
 
     let http_request_duration_seconds = HistogramVec::new(
         HistogramOpts::new(
-            "scribble_http_request_duration_seconds",
+            "sawti_http_request_duration_seconds",
             "HTTP request latency in seconds.",
         ),
         &["status"],
     )
-    .context("invalid definition for scribble_http_request_duration_seconds")?;
+    .context("invalid definition for sawti_http_request_duration_seconds")?;
 
     let http_in_flight_requests = IntGauge::new(
-        "scribble_http_in_flight_requests",
+        "sawti_http_in_flight_requests",
         "Current number of in-flight HTTP requests.",
     )
-    .context("invalid definition for scribble_http_in_flight_requests")?;
+    .context("invalid definition for sawti_http_in_flight_requests")?;
 
     registry
         .register(Box::new(http_requests_total.clone()))
-        .context("failed to register scribble_http_requests_total")?;
+        .context("failed to register sawti_http_requests_total")?;
     registry
         .register(Box::new(http_request_duration_seconds.clone()))
-        .context("failed to register scribble_http_request_duration_seconds")?;
+        .context("failed to register sawti_http_request_duration_seconds")?;
     registry
         .register(Box::new(http_in_flight_requests.clone()))
-        .context("failed to register scribble_http_in_flight_requests")?;
+        .context("failed to register sawti_http_in_flight_requests")?;
 
     Ok(Metrics {
         registry,
@@ -174,9 +174,9 @@ mod tests {
 
         let families = metrics().unwrap().registry.gather();
         let names: Vec<&str> = families.iter().map(|f| f.name()).collect();
-        assert!(names.contains(&"scribble_http_requests_total"));
-        assert!(names.contains(&"scribble_http_request_duration_seconds"));
-        assert!(names.contains(&"scribble_http_in_flight_requests"));
+        assert!(names.contains(&"sawti_http_requests_total"));
+        assert!(names.contains(&"sawti_http_request_duration_seconds"));
+        assert!(names.contains(&"sawti_http_in_flight_requests"));
     }
 
     #[tokio::test]
@@ -206,7 +206,7 @@ mod tests {
 
         let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await?;
         let text = std::str::from_utf8(&bytes)?;
-        assert!(text.contains("scribble_http_requests_total"));
+        assert!(text.contains("sawti_http_requests_total"));
         Ok(())
     }
 }

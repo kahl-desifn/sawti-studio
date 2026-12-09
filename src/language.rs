@@ -1,6 +1,6 @@
 //! Tri-mode language engine.
 //!
-//! Scribble targets Arabic, English and code-switched (Arabic + English in the
+//! Sawti targets Arabic, English and code-switched (Arabic + English in the
 //! same sentence) speech. Whisper only takes a single language hint plus an
 //! optional `initial_prompt`, so this module translates the caller's intent into
 //! that pair of knobs:
@@ -89,11 +89,15 @@ impl LanguageMode {
     }
 
     /// Whisper language hint for this mode.
+    ///
+    /// `MixedBySegment` asks for `"auto"` rather than `None`: whisper.cpp treats
+    /// an empty language as "no language at all" and returns no segments, while
+    /// the literal `"auto"` makes it detect the language per window.
     pub fn whisper_language(self) -> Option<&'static str> {
         match self {
             Self::Arabic | Self::MixedCodeSwitch => Some("ar"),
             Self::English => Some("en"),
-            Self::MixedBySegment => None,
+            Self::MixedBySegment => Some("auto"),
         }
     }
 
@@ -191,9 +195,9 @@ mod tests {
     }
 
     #[test]
-    fn mixed_by_segment_leaves_language_unset_and_detects_per_window() {
+    fn mixed_by_segment_asks_for_auto_and_detects_per_window() {
         let settings = LanguageMode::MixedBySegment.resolve(None);
-        assert_eq!(settings.language, None);
+        assert_eq!(settings.language, Some("auto"));
         assert!(settings.detect_per_window);
     }
 

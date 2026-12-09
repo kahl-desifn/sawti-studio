@@ -1,4 +1,4 @@
-// scribble studio — upload, pick a language, transcribe, review, download.
+// sawti studio — upload, pick a language, transcribe, review, download.
 
 const el = (id) => document.getElementById(id);
 
@@ -69,7 +69,7 @@ function formatBytes(bytes) {
 function currentLangMode() {
   const checked = document.querySelector('input[name="lang-mode"]:checked');
 
-  return checked ? checked.value : 'mixed';
+  return checked ? checked.value : 'mixed-segment';
 }
 
 // ── engine status ─────────────────────────────────────────────────────────

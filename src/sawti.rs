@@ -1,6 +1,6 @@
-//! High-level API for running transcriptions with Scribble.
+//! High-level API for running transcriptions with Sawti.
 //!
-//! Provides a single, ergonomic entry point (`Scribble`) that wraps the lower-level backend,
+//! Provides a single, ergonomic entry point (`Sawti`) that wraps the lower-level backend,
 //! decoding, and encoding logic.
 //!
 //! The intent is:
@@ -32,19 +32,19 @@ use crate::vtt_encoder::VttEncoder;
 
 /// The main high-level transcription entry point.
 ///
-/// `Scribble` owns the long-lived resources required for transcription:
+/// `Sawti` owns the long-lived resources required for transcription:
 /// - a backend instance (model(s) + runtime state)
 ///
 /// Typical usage:
 /// - Construct once (model loading happens here).
 /// - Call `transcribe` many times with different inputs and outputs.
-pub struct Scribble<B: Backend> {
+pub struct Sawti<B: Backend> {
     backend: B,
     vad_model_path: Option<String>,
 }
 
-impl Scribble<WhisperBackend> {
-    /// Create a new `Scribble` instance using the built-in Whisper backend.
+impl Sawti<WhisperBackend> {
+    /// Create a new `Sawti` instance using the built-in Whisper backend.
     ///
     /// The default model used for transcription is the first successfully loaded model. Callers
     /// can select a specific model per transcription via `Opts::model_key`.
@@ -62,8 +62,8 @@ impl Scribble<WhisperBackend> {
     }
 }
 
-impl<B: Backend> Scribble<B> {
-    /// Create a new `Scribble` instance using a custom backend.
+impl<B: Backend> Sawti<B> {
+    /// Create a new `Sawti` instance using a custom backend.
     pub fn with_backend(backend: B) -> Self {
         Self {
             backend,
@@ -181,7 +181,7 @@ impl<B: Backend> Scribble<B> {
 
         let Some(vad_model_path) = vad_model_path else {
             return Err(crate::Error::invalid_input(
-                "VAD is enabled, but no VAD model path is configured for this Scribble instance",
+                "VAD is enabled, but no VAD model path is configured for this Sawti instance",
             ));
         };
 
@@ -383,21 +383,20 @@ mod tests {
 
     #[test]
     fn get_vad_returns_none_when_disabled() -> anyhow::Result<()> {
-        let scribble = Scribble::with_backend(DummyBackend);
+        let sawti = Sawti::with_backend(DummyBackend);
         let opts = default_opts(OutputType::Json);
-        let vad = Scribble::<DummyBackend>::get_vad(scribble.vad_model_path.as_deref(), &opts)?;
+        let vad = Sawti::<DummyBackend>::get_vad(sawti.vad_model_path.as_deref(), &opts)?;
         assert!(vad.is_none());
         Ok(())
     }
 
     #[test]
     fn get_vad_errors_when_enabled_but_missing_path() {
-        let scribble = Scribble::with_backend(DummyBackend);
+        let sawti = Sawti::with_backend(DummyBackend);
         let mut opts = default_opts(OutputType::Json);
         opts.enable_voice_activity_detection = true;
 
-        let err =
-            Scribble::<DummyBackend>::get_vad(scribble.vad_model_path.as_deref(), &opts).err();
+        let err = Sawti::<DummyBackend>::get_vad(sawti.vad_model_path.as_deref(), &opts).err();
         let err = err.expect("expected get_vad() to error");
         assert!(err.to_string().contains("no VAD model path"));
     }
@@ -458,7 +457,7 @@ mod tests {
         opts.enable_voice_activity_detection = true;
 
         let input = std::io::Cursor::new(Vec::<u8>::new());
-        let err = Scribble::<DummyBackend>::get_samples_rx(input, &opts, None)
+        let err = Sawti::<DummyBackend>::get_samples_rx(input, &opts, None)
             .err()
             .expect("expected get_samples_rx() to error");
         assert!(err.to_string().contains("VAD failed to initialize"));
@@ -466,12 +465,12 @@ mod tests {
 
     #[test]
     fn transcribe_with_encoder_surfaces_decoder_error_when_finish_ok() {
-        let scribble = Scribble::with_backend(DummyBackend);
+        let sawti = Sawti::with_backend(DummyBackend);
         let opts = default_opts(OutputType::Json);
         let input = std::io::Cursor::new(Vec::<u8>::new());
         let mut encoder = NoopEncoder;
 
-        let err = scribble
+        let err = sawti
             .transcribe_with_encoder(input, &opts, &mut encoder)
             .unwrap_err();
         assert!(err.to_string().contains("failed to probe media stream"));
@@ -479,12 +478,12 @@ mod tests {
 
     #[test]
     fn transcribe_with_encoder_surfaces_finish_error_when_decode_ok() -> anyhow::Result<()> {
-        let scribble = Scribble::with_backend(FinishErrBackend);
+        let sawti = Sawti::with_backend(FinishErrBackend);
         let opts = default_opts(OutputType::Json);
         let input = std::fs::File::open("tests/fixtures/jfk.wav")?;
         let mut encoder = NoopEncoder;
 
-        let err = scribble
+        let err = sawti
             .transcribe_with_encoder(input, &opts, &mut encoder)
             .unwrap_err();
         assert!(err.to_string().contains("finish failed"));
@@ -493,12 +492,12 @@ mod tests {
 
     #[test]
     fn transcribe_with_encoder_prefers_finish_error_when_both_fail() {
-        let scribble = Scribble::with_backend(FinishErrBackend);
+        let sawti = Sawti::with_backend(FinishErrBackend);
         let opts = default_opts(OutputType::Json);
         let input = std::io::Cursor::new(Vec::<u8>::new());
         let mut encoder = NoopEncoder;
 
-        let err = scribble
+        let err = sawti
             .transcribe_with_encoder(input, &opts, &mut encoder)
             .unwrap_err();
         let s = err.to_string();
@@ -517,11 +516,11 @@ mod tests {
 
     #[test]
     fn transcribe_with_encoder_reports_decoder_thread_panic() {
-        let scribble = Scribble::with_backend(DummyBackend);
+        let sawti = Sawti::with_backend(DummyBackend);
         let opts = default_opts(OutputType::Json);
         let mut encoder = NoopEncoder;
 
-        let err = scribble
+        let err = sawti
             .transcribe_with_encoder(PanicRead, &opts, &mut encoder)
             .unwrap_err();
         assert!(err.to_string().contains("decoder thread panicked"));
@@ -541,26 +540,22 @@ mod tests {
 
     #[test]
     fn transcribe_surfaces_json_close_error_when_run_ok() -> anyhow::Result<()> {
-        let scribble = Scribble::with_backend(DummyBackend);
+        let sawti = Sawti::with_backend(DummyBackend);
         let opts = default_opts(OutputType::Json);
         let input = std::fs::File::open("tests/fixtures/jfk.wav")?;
 
-        let err = scribble
-            .transcribe(input, FailingWriter, &opts)
-            .unwrap_err();
+        let err = sawti.transcribe(input, FailingWriter, &opts).unwrap_err();
         assert!(err.to_string().contains("write failed"));
         Ok(())
     }
 
     #[test]
     fn transcribe_surfaces_vtt_close_error_when_run_ok() -> anyhow::Result<()> {
-        let scribble = Scribble::with_backend(DummyBackend);
+        let sawti = Sawti::with_backend(DummyBackend);
         let opts = default_opts(OutputType::Vtt);
         let input = std::fs::File::open("tests/fixtures/jfk.wav")?;
 
-        let err = scribble
-            .transcribe(input, FailingWriter, &opts)
-            .unwrap_err();
+        let err = sawti.transcribe(input, FailingWriter, &opts).unwrap_err();
         assert!(
             err.to_string().contains("flush failed") || err.to_string().contains("write failed")
         );

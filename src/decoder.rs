@@ -1,6 +1,6 @@
 // src/decoder.rs
 
-//! Stream-decode media (audio/video containers) into mono `f32` at Scribble's target sample rate,
+//! Stream-decode media (audio/video containers) into mono `f32` at Sawti's target sample rate,
 //! emitting fixed-size chunks via a callback.
 //!
 //! This module is intentionally small and orchestration-focused:
@@ -25,7 +25,7 @@ use crate::demux::{next_packet, probe_source_and_pick_default_track};
 
 /// Consumer callback for decoded samples.
 ///
-/// The sink receives **mono** `f32` samples at Scribble's target sample rate.
+/// The sink receives **mono** `f32` samples at Sawti's target sample rate.
 /// Returning `Ok(false)` signals "stop decoding early".
 pub trait SamplesSink {
     fn on_samples(&mut self, samples_16k_mono: &[f32]) -> Result<bool>;

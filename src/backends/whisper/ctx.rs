@@ -13,7 +13,7 @@ const DTW_MEM_SIZE: usize = 1024 * 1024 * 128;
 /// `enable_dtw` turns on token-level Dynamic Time Warping alignment when the
 /// model filename matches a preset whisper.cpp ships (the turbo and large
 /// families included). DTW needs token timestamps at inference time, which
-/// scribble always requests.
+/// sawti always requests.
 pub fn get_context(model_path: &str, enable_dtw: bool) -> Result<WhisperContext> {
     init_whisper_logging();
 

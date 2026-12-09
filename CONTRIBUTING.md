@@ -1,13 +1,13 @@
 # Contributing
 
-Thanks for your interest in contributing to Scribble.
+Thanks for your interest in contributing to Sawti.
 
 ## Quick start
 
 - Install Rust (this repo pins the toolchain via `rust-toolchain.toml`).
 - Run checks before opening a PR:
   - `cargo fmt --all -- --check`
-  - `cargo clippy --all-targets --features bin-scribble-cli,bin-model-downloader,bin-scribble-server -- -D warnings`
+  - `cargo clippy --all-targets --features bin-sawti-cli,bin-model-downloader,bin-sawti-server -- -D warnings`
   - `./scripts/test-all.sh`
 
 ## Style and conventions

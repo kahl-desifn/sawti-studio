@@ -1,11 +1,11 @@
-//! `scribble` — a small, focused transcription library with a pluggable ASR backend.
+//! `sawti` — a small, focused transcription library with a pluggable ASR backend.
 //!
 //! # Overview
 //!
-//! Scribble provides a clean, idiomatic Rust API for audio transcription,
+//! Sawti provides a clean, idiomatic Rust API for audio transcription,
 //! designed to work equally well in CLI tools and long-running services.
 //!
-//! At a high level, Scribble wires together:
+//! At a high level, Sawti wires together:
 //! - Media demuxing and audio decoding (via Symphonia)
 //! - Audio normalization and resampling (mono, 16 kHz)
 //! - Voice activity detection (Silero VAD, timeline preserving)
@@ -18,7 +18,7 @@
 //! - Clear separation of concerns
 //! - Minimal surprises for callers
 //!
-//! Most consumers should start with [`crate::Scribble`].
+//! Most consumers should start with [`crate::Sawti`].
 
 // ─────────────────────────────────────────────────────────────────────────────
 // High-level API
@@ -28,7 +28,7 @@ mod backend;
 mod backends;
 mod error;
 mod opts;
-mod scribble;
+mod sawti;
 mod vad;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -85,7 +85,7 @@ pub use crate::language::{DEFAULT_MIXED_PROMPT, LanguageMode, LanguageSettings, 
 pub use crate::logging::init as init_logging;
 pub use crate::opts::Opts;
 pub use crate::output_type::OutputType;
-pub use crate::scribble::Scribble;
+pub use crate::sawti::Sawti;
 pub use crate::segment_encoder::SegmentEncoder;
 pub use crate::segments::Segment;
 pub use crate::srt_encoder::{SrtEncoder, format_timestamp_srt};

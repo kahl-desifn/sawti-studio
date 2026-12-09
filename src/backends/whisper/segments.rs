@@ -26,7 +26,7 @@ pub(super) fn emit_segments(
     Ok(())
 }
 
-/// Convert a whisper segment into scribble's [`Segment`].
+/// Convert a whisper segment into sawti's [`Segment`].
 pub(super) fn to_segment(segment: WhisperSegment, language_code: &str) -> Result<Segment> {
     let text = segment
         .to_str()
@@ -129,12 +129,18 @@ pub(super) fn run_whisper_full(
         .full(params, samples)
         .context("failed to run whisper full()")?;
 
-    let code = language
-        .language
-        .clone()
-        .unwrap_or_else(|| detected_language_code(&state));
+    // "auto" is not a pinned language: report the code whisper actually picked.
+    let code = match language.language.as_deref() {
+        Some(pinned) if !is_auto_language(pinned) => pinned.to_owned(),
+        _ => detected_language_code(&state),
+    };
 
     Ok((state, code))
+}
+
+/// Whether a language hint asks whisper to detect the language itself.
+pub(super) fn is_auto_language(language: &str) -> bool {
+    language.eq_ignore_ascii_case("auto")
 }
 
 /// Map whisper's detected language id to an ISO code.
@@ -184,7 +190,7 @@ mod tests {
             ..Opts::default()
         };
         let language = opts.resolved_language();
-        assert!(language.language.is_none());
+        assert_eq!(language.language.as_deref(), Some("auto"));
         assert!(language.detect_per_window);
     }
 

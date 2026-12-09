@@ -1,6 +1,6 @@
 //! Voice Activity Detection (VAD) utilities.
 //!
-//! Scribble applies VAD (when enabled) in the high-level pipeline before passing audio into a
+//! Sawti applies VAD (when enabled) in the high-level pipeline before passing audio into a
 //! backend. This keeps backends focused on ASR and makes preprocessing behavior consistent.
 //!
 //! Exposes a receiver-like adapter (`VadStreamReceiver`) rather than the lower-level buffering

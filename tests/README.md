@@ -1,6 +1,6 @@
 # Tests
 
-This directory contains integration tests that exercise Scribble end-to-end (decode → transcription → encoding).
+This directory contains integration tests that exercise Sawti end-to-end (decode → transcription → encoding).
 
 ## Running
 

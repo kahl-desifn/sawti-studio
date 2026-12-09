@@ -2,7 +2,7 @@ use std::sync::Once;
 
 /// Ensure whisper logging is configured exactly once for the lifetime of the process.
 ///
-/// Routes whisper.cpp and GGML logs through whisper-rs's logging hooks. scribble enables
+/// Routes whisper.cpp and GGML logs through whisper-rs's logging hooks. sawti enables
 /// neither the `log_backend` nor `tracing_backend` feature on whisper-rs, so the hooks
 /// compile down to no-ops and the logs are silenced. This is the same observable behavior
 /// as the previous no-op `whisper_log_set` callback: whisper.cpp's `whisper_log_set`
