@@ -48,23 +48,18 @@ jobs:
           "LIBCLANG_PATH=$llvm" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           echo "cmake: $((Get-Command cmake).Source)"
 
-      # windows-latest no longer ships unzip, which the Vulkan SDK action needs.
-      - name: Provide unzip
+      - name: Install Vulkan SDK
         if: matrix.variant == 'x64-vulkan'
         shell: pwsh
         run: |
-          choco install unzip --no-progress -y
-          "C:\ProgramData\chocolatey\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-          Get-Command unzip | Out-String
-
-      - name: Install Vulkan SDK
-        if: matrix.variant == 'x64-vulkan'
-        uses: humbletim/setup-vulkan-sdk@v1.2.1
-        with:
-          vulkan-query-version: latest
-          # glslc lives in Vulkan-Shader-Tools; whisper.cpp's ggml-vulkan needs it.
-          vulkan-components: Vulkan-Headers, Vulkan-Loader, Vulkan-Shader-Tools
-          vulkan-use-cache: true
+          # ggml-vulkan's CMake configure needs glslc, which only the full LunarG SDK
+          # ships (the header/loader components do not include the shader compiler).
+          choco install vulkan-sdk --no-progress -y
+          $sdk = Get-ChildItem 'C:\VulkanSDK' -Directory | Sort-Object Name -Descending | Select-Object -First 1
+          if (-not $sdk) { Write-Error 'Vulkan SDK not found after install'; exit 1 }
+          "VULKAN_SDK=$($sdk.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "$($sdk.FullName)\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          & "$($sdk.FullName)\Bin\glslc.exe" --version
 
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable
