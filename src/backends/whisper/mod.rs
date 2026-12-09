@@ -250,6 +250,12 @@ impl Backend for WhisperBackend {
 }
 
 impl WhisperBackend {
+    /// The VAD model whisper.cpp should slice with, when the caller asked for VAD.
+    fn vad_model_path_for(&self, opts: &Opts) -> Option<&str> {
+        opts.enable_voice_activity_detection
+            .then_some(self.vad_model_path.as_str())
+    }
+
     fn transcribe_full_anyhow(
         &self,
         opts: &Opts,
@@ -262,11 +268,13 @@ impl WhisperBackend {
 
         let ctx = self.selected_context(opts)?;
 
-        // VAD workflow is temporarily disabled while the streaming-focused version is reworked.
-        let _ = opts.enable_voice_activity_detection;
-        emit_segments(ctx, opts, samples, &mut |seg| {
-            encoder.write_segment(seg).map_err(Into::into)
-        })
+        emit_segments(
+            ctx,
+            opts,
+            samples,
+            self.vad_model_path_for(opts),
+            &mut |seg| encoder.write_segment(seg).map_err(Into::into),
+        )
     }
 
     fn create_stream_anyhow<'a>(
@@ -276,10 +284,13 @@ impl WhisperBackend {
     ) -> AnyResult<WhisperStream<'a>> {
         let ctx = self.selected_context(opts)?;
 
-        // VAD workflow is temporarily disabled while the streaming-focused version is reworked.
-        let _ = opts.enable_voice_activity_detection;
         Ok(WhisperStream {
-            inner: BufferedSegmentTranscriber::new(ctx, opts, encoder),
+            inner: BufferedSegmentTranscriber::new(
+                ctx,
+                opts,
+                encoder,
+                self.vad_model_path_for(opts),
+            ),
         })
     }
 }

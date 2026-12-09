@@ -16,9 +16,10 @@ pub(super) fn emit_segments(
     ctx: &WhisperContext,
     opts: &Opts,
     samples: &[f32],
+    vad_model_path: Option<&str>,
     on_segment: &mut dyn FnMut(&Segment) -> Result<()>,
 ) -> Result<()> {
-    let (state, language_code) = run_whisper_full(ctx, opts, samples, None)?;
+    let (state, language_code) = run_whisper_full(ctx, opts, samples, None, vad_model_path)?;
     for whisper_segment in state.as_iter() {
         let segment = to_segment(whisper_segment, &language_code)?;
         on_segment(&segment)?;
@@ -94,7 +95,11 @@ fn language_params(language: &ResolvedLanguage) -> (Option<&str>, bool) {
     (Some(code), false)
 }
 
-fn build_full_params<'a>(opts: &Opts, language: &'a ResolvedLanguage) -> FullParams<'a, 'a> {
+fn build_full_params<'a>(
+    opts: &Opts,
+    language: &'a ResolvedLanguage,
+    vad_model_path: Option<&'a str>,
+) -> FullParams<'a, 'a> {
     let mut params = FullParams::new(SamplingStrategy::BeamSearch {
         beam_size: 5,
         patience: 1.0,
@@ -119,6 +124,14 @@ fn build_full_params<'a>(opts: &Opts, language: &'a ResolvedLanguage) -> FullPar
     // Word-level timing powers subtitle re-segmentation and DTW alignment.
     params.set_token_timestamps(true);
 
+    // Let whisper.cpp find the speech itself. It slices silence out before decoding
+    // and keeps timestamps on the original timeline, which the attenuating VAD
+    // stream in `crate::vad` cannot do without a mapping.
+    if let Some(vad_model_path) = vad_model_path {
+        params.set_vad_model_path(Some(vad_model_path));
+        params.enable_vad(true);
+    }
+
     params
 }
 
@@ -129,17 +142,18 @@ fn build_full_params<'a>(opts: &Opts, language: &'a ResolvedLanguage) -> FullPar
 ///
 /// `language_override` pins a language that an earlier pass settled on, so a short window cannot
 /// re-detect it as something else.
-pub(super) fn run_whisper_full(
+pub(super) fn run_whisper_full<'a>(
     ctx: &WhisperContext,
     opts: &Opts,
     samples: &[f32],
     language_override: Option<&str>,
+    vad_model_path: Option<&'a str>,
 ) -> Result<(WhisperState, String)> {
     let mut language = opts.resolved_language();
     if let Some(pinned) = language_override {
         language.language = Some(pinned.to_owned());
     }
-    let params = build_full_params(opts, &language);
+    let params = build_full_params(opts, &language, vad_model_path);
 
     let mut state = ctx
         .create_state()

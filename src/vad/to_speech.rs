@@ -244,8 +244,9 @@ pub const DEFAULT_VAD_POLICY: VadPolicy = VadPolicy {
     post_pad_ms: 250,
     min_speech_ms: 250,
     gap_merge_ms: 300,
-    // -26 dB of the original room tone instead of digital silence.
-    non_speech_gain: 0.05,
+    // Pass-through: whisper.cpp now slices the silence itself (see
+    // `build_full_params`), so this stream must not touch the audio.
+    non_speech_gain: 1.0,
 };
 
 #[cfg(test)]
