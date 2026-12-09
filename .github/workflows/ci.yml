@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  ALL_FEATURES: bin-scribble-cli,bin-model-downloader,bin-scribble-server
+
+jobs:
+  ci:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure libclang (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $llvm = 'C:\Program Files\LLVM\bin'
+          $libclang = Join-Path $llvm 'libclang.dll'
+          if (-not (Test-Path $libclang)) {
+            Write-Error "libclang.dll not found at $libclang"
+            exit 1
+          }
+          "LIBCLANG_PATH=$llvm" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          echo "cmake: $((Get-Command cmake).Source)"
+
+      - name: Configure libclang (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libclang-dev cmake
+          LIBCLANG_DIR="$(llvm-config --libdir 2>/dev/null || true)"
+          if [ -z "$LIBCLANG_DIR" ]; then
+            LIBCLANG_DIR="$(dirname "$(find /usr/lib -name 'libclang.so*' -print -quit)")"
+          fi
+          echo "LIBCLANG_PATH=$LIBCLANG_DIR" >> "$GITHUB_ENV"
+
+      - name: Install Rust (stable) + components
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cargo cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Rustfmt (check)
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (deny warnings)
+        run: cargo clippy --locked --all-targets --features "${{ env.ALL_FEATURES }}" -- -D warnings
+
+      - name: Tests
+        run: cargo test --locked --features "${{ env.ALL_FEATURES }}"

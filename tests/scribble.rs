@@ -50,49 +50,37 @@ fn transcribes_wav_to_json_variants() -> anyhow::Result<()> {
         (
             "default",
             Opts {
-                model_key: None,
-                enable_translate_to_english: false,
                 enable_voice_activity_detection: false,
                 language: None,
                 output_type: OutputType::Json,
-                incremental_min_window_seconds: 1,
-                emit_single_segments: false,
+                ..Opts::default()
             },
         ),
         (
             "with_vad",
             Opts {
-                model_key: None,
-                enable_translate_to_english: false,
                 enable_voice_activity_detection: true,
                 language: None,
                 output_type: OutputType::Json,
-                incremental_min_window_seconds: 1,
-                emit_single_segments: false,
+                ..Opts::default()
             },
         ),
         (
             "with_language",
             Opts {
-                model_key: None,
-                enable_translate_to_english: false,
                 enable_voice_activity_detection: false,
                 language: Some("en".to_string()),
                 output_type: OutputType::Json,
-                incremental_min_window_seconds: 1,
-                emit_single_segments: false,
+                ..Opts::default()
             },
         ),
         (
             "with_vad_and_language",
             Opts {
-                model_key: None,
-                enable_translate_to_english: false,
                 enable_voice_activity_detection: true,
                 language: Some("en".to_string()),
                 output_type: OutputType::Json,
-                incremental_min_window_seconds: 1,
-                emit_single_segments: false,
+                ..Opts::default()
             },
         ),
     ];

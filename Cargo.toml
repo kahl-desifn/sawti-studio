@@ -44,10 +44,12 @@ serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", optional = true, features = [
   "rt-multi-thread",
   "macros",
+  "fs",
   "io-util",
   "net",
   "sync",
   "signal",
+  "time",
 ] }
 tokio-util = { version = "0.7", optional = true, features = ["io", "io-util"] }
 futures-util = { version = "0.3", optional = true }

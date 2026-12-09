@@ -23,6 +23,10 @@ use crate::opts::Opts;
 use crate::output_type::OutputType;
 use crate::samples_rx::SamplesRx;
 use crate::segment_encoder::SegmentEncoder;
+use crate::segments::Segment;
+use crate::srt_encoder::SrtEncoder;
+use crate::subtitle_segmenter::{SegmenterConfig, split_segment};
+use crate::txt_encoder::TxtEncoder;
 use crate::vad::{VadProcessor, VadStreamReceiver};
 use crate::vtt_encoder::VttEncoder;
 
@@ -95,12 +99,39 @@ impl<B: Backend> Scribble<B> {
                 let run_res = self.transcribe_with_encoder(r, opts, &mut encoder);
                 merge_run_and_close(run_res, encoder.close())
             }
-            OutputType::Vtt => {
-                let mut encoder = VttEncoder::new(writer);
+            OutputType::Txt => {
+                let mut encoder = TxtEncoder::new(writer, opts.fix_bidi);
                 let run_res = self.transcribe_with_encoder(r, opts, &mut encoder);
                 merge_run_and_close(run_res, encoder.close())
             }
+            OutputType::Vtt => {
+                let mut encoder = VttEncoder::new(writer, opts.fix_bidi);
+                let mut shaped = CueSegmenterEncoder::new(&mut encoder, opts);
+                let run_res = self.transcribe_with_encoder(r, opts, &mut shaped);
+                merge_run_and_close(run_res, encoder.close())
+            }
+            OutputType::Srt => {
+                let mut encoder = SrtEncoder::new(writer, opts.fix_bidi);
+                let mut shaped = CueSegmenterEncoder::new(&mut encoder, opts);
+                let run_res = self.transcribe_with_encoder(r, opts, &mut shaped);
+                merge_run_and_close(run_res, encoder.close())
+            }
         }
+    }
+
+    /// Transcribe an input stream into a caller-supplied encoder.
+    ///
+    /// Subtitle re-segmentation ([`Opts::resegment_subtitles`]) is applied before the
+    /// encoder sees a segment, so a custom encoder receives the same cue-sized
+    /// segments the built-in SRT/VTT encoders get. This is the entry point for
+    /// frontends that keep segments in memory instead of writing a file.
+    pub fn transcribe_to_encoder<R, E>(&self, r: R, opts: &Opts, encoder: &mut E) -> Result<()>
+    where
+        R: Read + Send + 'static,
+        E: SegmentEncoder,
+    {
+        let mut shaped = CueSegmenterEncoder::new(encoder, opts);
+        self.transcribe_with_encoder(r, opts, &mut shaped)
     }
 
     fn transcribe_with_encoder<R, E>(&self, r: R, opts: &Opts, encoder: &mut E) -> Result<()>
@@ -214,6 +245,47 @@ impl<B: Backend> Scribble<B> {
     }
 }
 
+/// Rewrites ASR segments into subtitle-sized cues before they reach the real
+/// encoder.
+///
+/// Whisper segments are sized for recognition quality; cues need to be short
+/// and word-aligned. The wrapper owns no output of its own: it only splits, so
+/// the inner encoder's lifecycle (and its `close`) stays with the caller.
+struct CueSegmenterEncoder<'a> {
+    inner: &'a mut dyn SegmentEncoder,
+    config: Option<SegmenterConfig>,
+}
+
+impl<'a> CueSegmenterEncoder<'a> {
+    fn new(inner: &'a mut dyn SegmentEncoder, opts: &Opts) -> Self {
+        let config = if opts.resegment_subtitles {
+            Some(opts.segmenter_config())
+        } else {
+            None
+        };
+        Self { inner, config }
+    }
+}
+
+impl SegmentEncoder for CueSegmenterEncoder<'_> {
+    fn write_segment(&mut self, seg: &Segment) -> Result<()> {
+        match self.config {
+            Some(config) => {
+                for cue in split_segment(seg, &config) {
+                    self.inner.write_segment(&cue)?;
+                }
+                Ok(())
+            }
+            None => self.inner.write_segment(seg),
+        }
+    }
+
+    fn close(&mut self) -> Result<()> {
+        // The caller closes the concrete encoder; this wrapper never owns it.
+        Ok(())
+    }
+}
+
 fn merge_run_and_close(run_res: Result<()>, close_res: Result<()>) -> Result<()> {
     match (run_res, close_res) {
         (Ok(()), Ok(())) => Ok(()),
@@ -286,13 +358,8 @@ mod tests {
 
     fn default_opts(output_type: OutputType) -> Opts {
         Opts {
-            model_key: None,
-            enable_translate_to_english: false,
-            enable_voice_activity_detection: false,
-            language: None,
             output_type,
-            incremental_min_window_seconds: 1,
-            emit_single_segments: false,
+            ..Opts::default()
         }
     }
 

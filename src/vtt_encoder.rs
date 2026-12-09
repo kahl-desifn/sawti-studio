@@ -1,6 +1,7 @@
 use std::io::Write;
 
 use crate::Result;
+use crate::bidi;
 use crate::segment_encoder::SegmentEncoder;
 use crate::segments::Segment;
 
@@ -18,16 +19,22 @@ pub struct VttEncoder<W: Write> {
     /// Whether the `WEBVTT` header has been written.
     started: bool,
 
+    /// Apply RTL protection to Arabic-dominant lines.
+    fix_bidi: bool,
+
     /// Whether the encoder has been closed.
     closed: bool,
 }
 
 impl<W: Write> VttEncoder<W> {
-    /// Create a new VTT encoder that writes to the provided writer.
-    pub fn new(w: W) -> Self {
+    /// Create a new VTT encoder.
+    ///
+    /// `fix_bidi` enables [`crate::bidi::protect_line`] on every cue line.
+    pub fn new(w: W, fix_bidi: bool) -> Self {
         Self {
             w,
             started: false,
+            fix_bidi,
             closed: false,
         }
     }
@@ -61,8 +68,13 @@ impl<W: Write> SegmentEncoder for VttEncoder<W> {
         // Cue timing line.
         writeln!(&mut self.w, "{start} --> {end}")?;
 
-        // Cue text is written verbatim.
-        writeln!(&mut self.w, "{}", seg.text)?;
+        // Cue text, with RTL protection for Arabic-dominant mixed lines.
+        let text = if self.fix_bidi {
+            bidi::protect_line(&seg.text)
+        } else {
+            std::borrow::Cow::Borrowed(seg.text.as_str())
+        };
+        writeln!(&mut self.w, "{text}")?;
 
         // Blank line separates cues.
         writeln!(&mut self.w)?;
@@ -92,6 +104,10 @@ impl<W: Write> SegmentEncoder for VttEncoder<W> {
 /// Rounding policy:
 /// - Rounds to the nearest millisecond to reduce drift when converting from `f32`.
 fn format_timestamp_vtt(seconds: f32) -> String {
+    if !seconds.is_finite() || seconds <= 0.0 {
+        return "00:00:00.000".to_owned();
+    }
+
     let total_ms = (seconds * 1000.0).round() as u64;
 
     let ms = total_ms % 1000;
@@ -124,7 +140,7 @@ mod tests {
     #[test]
     fn vtt_close_without_segments_emits_nothing() -> anyhow::Result<()> {
         let mut out = Vec::new();
-        let mut enc = VttEncoder::new(&mut out);
+        let mut enc = VttEncoder::new(&mut out, false);
         enc.close()?;
         assert_eq!(std::str::from_utf8(&out)?, "");
         Ok(())
@@ -133,7 +149,7 @@ mod tests {
     #[test]
     fn vtt_writes_header_once_and_formats_cues() -> anyhow::Result<()> {
         let mut out = Vec::new();
-        let mut enc = VttEncoder::new(&mut out);
+        let mut enc = VttEncoder::new(&mut out, false);
 
         enc.write_segment(&seg(0.0, 1.2345, "hello"))?;
         enc.write_segment(&seg(61.2, 62.0, "world"))?;
@@ -157,10 +173,30 @@ mod tests {
     #[test]
     fn vtt_write_after_close_errors() -> anyhow::Result<()> {
         let mut out = Vec::new();
-        let mut enc = VttEncoder::new(&mut out);
+        let mut enc = VttEncoder::new(&mut out, false);
         enc.close()?;
         let err = enc.write_segment(&seg(0.0, 1.0, "nope")).unwrap_err();
         assert!(err.to_string().contains("already closed"));
+        Ok(())
+    }
+
+    #[test]
+    fn fix_bidi_marks_mixed_arabic_cues() -> anyhow::Result<()> {
+        let mut out = Vec::new();
+        let mut enc = VttEncoder::new(&mut out, true);
+        enc.write_segment(&seg(0.0, 1.0, "الـ CT scan بيبان"))?;
+        enc.close()?;
+        assert!(String::from_utf8(out)?.contains('\u{200F}'));
+        Ok(())
+    }
+
+    #[test]
+    fn without_fix_bidi_text_is_verbatim() -> anyhow::Result<()> {
+        let mut out = Vec::new();
+        let mut enc = VttEncoder::new(&mut out, false);
+        enc.write_segment(&seg(0.0, 1.0, "الـ CT scan بيبان"))?;
+        enc.close()?;
+        assert!(!String::from_utf8(out)?.contains('\u{200F}'));
         Ok(())
     }
 }

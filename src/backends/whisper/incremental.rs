@@ -116,7 +116,7 @@ impl<'a> BufferedSegmentTranscriber<'a> {
             return Ok(Progress::NoOp);
         }
 
-        let state = run_whisper_full(self.ctx, self.opts, self.window())?;
+        let (state, language_code) = run_whisper_full(self.ctx, self.opts, self.window())?;
         let n_segments_i32 = state.full_n_segments();
         if n_segments_i32 <= 0 {
             if !force_flush {
@@ -166,7 +166,7 @@ impl<'a> BufferedSegmentTranscriber<'a> {
                 .get_segment(segment_idx as i32)
                 .with_context(|| format!("whisper segment {segment_idx} was missing"))?;
 
-            let mut segment = to_segment(whisper_segment)?;
+            let mut segment = to_segment(whisper_segment, &language_code)?;
             apply_time_offset(&mut segment, offset_seconds);
             self.encoder
                 .write_segment(&segment)
