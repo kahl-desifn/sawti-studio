@@ -53,8 +53,17 @@ jobs:
   linux-deb:
     name: linux deb package
     runs-on: ubuntu-latest
+    # Same base as the release build, so CI proves the .deb on the oldest
+    # distro we support (Ubuntu 22.04, glibc 2.35).
+    container: ubuntu:22.04
 
     steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git build-essential pkg-config cmake libclang-dev
+
       - name: Checkout
         uses: actions/checkout@v6
 
@@ -68,6 +77,15 @@ jobs:
 
       - name: Build studio
         run: cargo build --release --locked --features bin-scribble-server
+
+      - name: Check the glibc floor
+        run: |
+          need=$(objdump -T target/release/scribble-server | grep -o 'GLIBC_2\.[0-9]*' | sort -uV | tail -1 | sed 's/GLIBC_//')
+          echo "highest glibc symbol version: ${need:-none}"
+          if [ -n "$need" ] && [ "$(printf '%s\n2.35\n' "$need" | sort -V | tail -1)" != "2.35" ]; then
+            echo "::error::binary requires glibc $need but the package targets 2.35"
+            exit 1
+          fi
 
       - name: Package .deb
         run: bash packaging/linux/build-deb.sh "0.0.0~ci${GITHUB_SHA::7}" target/release/scribble-server dist
