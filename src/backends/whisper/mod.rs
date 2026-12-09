@@ -19,6 +19,22 @@ mod token;
 use incremental::BufferedSegmentTranscriber;
 use segments::emit_segments;
 
+/// Tuning knobs for the built-in Whisper backend.
+#[derive(Debug, Clone, Copy)]
+pub struct WhisperBackendOptions {
+    /// Enable token-level DTW alignment when the model has a known preset.
+    ///
+    /// DTW gives the tightest word boundaries whisper.cpp can produce. It is
+    /// skipped automatically for quantized or unrecognized model files.
+    pub enable_dtw: bool,
+}
+
+impl Default for WhisperBackendOptions {
+    fn default() -> Self {
+        Self { enable_dtw: true }
+    }
+}
+
 /// Built-in backend powered by `whisper-rs` / `whisper.cpp`.
 pub struct WhisperBackend {
     first_model_key: String,
@@ -43,7 +59,7 @@ impl BackendStream for WhisperStream<'_> {
 }
 
 impl WhisperBackend {
-    /// Load whisper.cpp model(s) and initialize a backend.
+    /// Load whisper.cpp model(s) and initialize a backend with default options.
     ///
     /// Model keys are derived from the model filename (not the full path).
     pub fn new<I, P>(model_paths: I, vad_model_path: &str) -> Result<Self>
@@ -51,10 +67,31 @@ impl WhisperBackend {
         I: IntoIterator<Item = P>,
         P: AsRef<str>,
     {
-        Self::new_anyhow(model_paths, vad_model_path).map_err(Into::into)
+        Self::new_with_options(
+            model_paths,
+            vad_model_path,
+            WhisperBackendOptions::default(),
+        )
     }
 
-    fn new_anyhow<I, P>(model_paths: I, vad_model_path: &str) -> AnyResult<Self>
+    /// Load whisper.cpp model(s) with explicit backend options.
+    pub fn new_with_options<I, P>(
+        model_paths: I,
+        vad_model_path: &str,
+        options: WhisperBackendOptions,
+    ) -> Result<Self>
+    where
+        I: IntoIterator<Item = P>,
+        P: AsRef<str>,
+    {
+        Self::new_anyhow(model_paths, vad_model_path, options).map_err(Into::into)
+    }
+
+    fn new_anyhow<I, P>(
+        model_paths: I,
+        vad_model_path: &str,
+        options: WhisperBackendOptions,
+    ) -> AnyResult<Self>
     where
         I: IntoIterator<Item = P>,
         P: AsRef<str>,
@@ -90,7 +127,7 @@ impl WhisperBackend {
                 "duplicate model key '{model_key}' derived from path '{model_path}'"
             );
 
-            let ctx = ctx::get_context(model_path)?;
+            let ctx = ctx::get_context(model_path, options.enable_dtw)?;
             if first_model_key.is_none() {
                 first_model_key = Some(model_key);
                 first_model = Some(ctx);

@@ -1,33 +1,33 @@
 use anyhow::{Context, Result};
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperSegment, WhisperState};
 
+use crate::language::ResolvedLanguage;
 use crate::opts::Opts;
 use crate::segments::Segment;
 use crate::token::centiseconds_to_seconds;
 
 use super::token::tokens_from_segment;
 
-/// Our current placeholder language code.
-///
-/// Prefers `"und"` (“undetermined”) over `"none"` because it’s a common convention
-/// in language tagging systems and makes the meaning obvious.
-const DEFAULT_LANGUAGE_CODE: &str = "und";
+/// Placeholder language code for segments whose language could not be resolved.
+pub(super) const UNDETERMINED_LANGUAGE_CODE: &str = "und";
 
+/// Emit every segment produced by one `whisper_full` pass.
 pub(super) fn emit_segments(
     ctx: &WhisperContext,
     opts: &Opts,
     samples: &[f32],
     on_segment: &mut dyn FnMut(&Segment) -> Result<()>,
 ) -> Result<()> {
-    let state = run_whisper_full(ctx, opts, samples)?;
+    let (state, language_code) = run_whisper_full(ctx, opts, samples)?;
     for whisper_segment in state.as_iter() {
-        let segment = to_segment(whisper_segment)?;
+        let segment = to_segment(whisper_segment, &language_code)?;
         on_segment(&segment)?;
     }
     Ok(())
 }
 
-pub(super) fn to_segment(segment: WhisperSegment) -> Result<Segment> {
+/// Convert a whisper segment into scribble's [`Segment`].
+pub(super) fn to_segment(segment: WhisperSegment, language_code: &str) -> Result<Segment> {
     let text = segment
         .to_str()
         .context("failed to get segment text")?
@@ -45,7 +45,7 @@ pub(super) fn to_segment(segment: WhisperSegment) -> Result<Segment> {
         end_seconds,
         text,
         tokens,
-        language_code: DEFAULT_LANGUAGE_CODE.to_owned(),
+        language_code: language_code.to_owned(),
         next_speaker_turn: segment.next_segment_speaker_turn(),
     })
 }
@@ -81,7 +81,7 @@ fn segment_seconds_from_tokens_or_fallback(
     }
 }
 
-fn build_full_params(opts: &Opts) -> FullParams<'_, '_> {
+fn build_full_params<'a>(opts: &Opts, language: &'a ResolvedLanguage) -> FullParams<'a, 'a> {
     let mut params = FullParams::new(SamplingStrategy::BeamSearch {
         beam_size: 5,
         patience: 1.0,
@@ -89,7 +89,11 @@ fn build_full_params(opts: &Opts) -> FullParams<'_, '_> {
 
     params.set_n_threads(num_cpus::get() as i32);
     params.set_translate(opts.enable_translate_to_english);
-    params.set_language(opts.language.as_deref());
+    params.set_language(language.language.as_deref());
+    params.set_detect_language(language.detect_per_window);
+    if let Some(prompt) = language.initial_prompt.as_deref() {
+        params.set_initial_prompt(prompt);
+    }
     params.set_no_context(true);
     params.set_single_segment(false);
 
@@ -98,17 +102,23 @@ fn build_full_params(opts: &Opts) -> FullParams<'_, '_> {
     params.set_print_realtime(false);
     params.set_print_timestamps(false);
 
+    // Word-level timing powers subtitle re-segmentation and DTW alignment.
     params.set_token_timestamps(true);
 
     params
 }
 
+/// Run one `whisper_full` pass and report the language code it settled on.
+///
+/// The code is the pinned language when one was requested, otherwise whatever
+/// whisper detected for this window (which is what makes `MixedBySegment` work).
 pub(super) fn run_whisper_full(
     ctx: &WhisperContext,
     opts: &Opts,
     samples: &[f32],
-) -> Result<WhisperState> {
-    let params = build_full_params(opts);
+) -> Result<(WhisperState, String)> {
+    let language = opts.resolved_language();
+    let params = build_full_params(opts, &language);
 
     let mut state = ctx
         .create_state()
@@ -118,5 +128,74 @@ pub(super) fn run_whisper_full(
         .full(params, samples)
         .context("failed to run whisper full()")?;
 
-    Ok(state)
+    let code = language
+        .language
+        .clone()
+        .unwrap_or_else(|| detected_language_code(&state));
+
+    Ok((state, code))
+}
+
+/// Map whisper's detected language id to an ISO code.
+fn detected_language_code(state: &WhisperState) -> String {
+    let id = state.full_lang_id_from_state();
+    whisper_rs::get_lang_str(id)
+        .map(str::to_owned)
+        .unwrap_or_else(|| UNDETERMINED_LANGUAGE_CODE.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::language::LanguageMode;
+
+    #[test]
+    fn mixed_code_switch_resolves_to_arabic_with_bilingual_prompt() {
+        let opts = Opts {
+            language_mode: Some(LanguageMode::MixedCodeSwitch),
+            ..Opts::default()
+        };
+        let language = opts.resolved_language();
+        assert_eq!(language.language.as_deref(), Some("ar"));
+        assert!(
+            language
+                .initial_prompt
+                .unwrap_or_default()
+                .contains("anatomy")
+        );
+    }
+
+    #[test]
+    fn arabic_mode_sends_no_prompt() {
+        let opts = Opts {
+            language_mode: Some(LanguageMode::Arabic),
+            ..Opts::default()
+        };
+        let language = opts.resolved_language();
+        assert_eq!(language.language.as_deref(), Some("ar"));
+        assert!(language.initial_prompt.is_none());
+    }
+
+    #[test]
+    fn mixed_by_segment_detects_per_window() {
+        let opts = Opts {
+            language_mode: Some(LanguageMode::MixedBySegment),
+            ..Opts::default()
+        };
+        let language = opts.resolved_language();
+        assert!(language.language.is_none());
+        assert!(language.detect_per_window);
+    }
+
+    #[test]
+    fn user_prompt_is_forwarded_verbatim() {
+        let opts = Opts {
+            initial_prompt: Some("mitral valve prolapse".to_owned()),
+            ..Opts::default()
+        };
+        assert_eq!(
+            opts.resolved_language().initial_prompt.as_deref(),
+            Some("mitral valve prolapse")
+        );
+    }
 }
