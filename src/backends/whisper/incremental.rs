@@ -14,6 +14,7 @@ use crate::decoder::SamplesSink;
 use crate::opts::Opts;
 use crate::segment_encoder::SegmentEncoder;
 
+use super::logging::debug_enabled;
 use super::segments::{run_whisper_full, to_segment};
 
 /// Maximum buffer size before forcing progress.
@@ -35,6 +36,9 @@ pub(crate) struct BufferedSegmentTranscriber<'a> {
     max_window_samples: usize,
     next_infer_at_samples: usize,
     no_progress_runs: u32,
+
+    // Language whisper settled on for this stream, so later windows do not re-detect it.
+    pinned_language: Option<String>,
 
     // Backing buffer for decoded samples. Uses an index (`head`) instead of draining on every
     // segment so advancing is cheap; occasionally compacts to keep memory usage reasonable.
@@ -62,6 +66,7 @@ impl<'a> BufferedSegmentTranscriber<'a> {
             max_window_samples,
             next_infer_at_samples: min_window_samples,
             no_progress_runs: 0,
+            pinned_language: None,
             samples: Vec::new(),
             head: 0,
             advanced_samples: 0,
@@ -116,8 +121,24 @@ impl<'a> BufferedSegmentTranscriber<'a> {
             return Ok(Progress::NoOp);
         }
 
-        let (state, language_code) = run_whisper_full(self.ctx, self.opts, self.window())?;
+        let language_override = if self.opts.resolved_language().detect_per_window {
+            None
+        } else {
+            self.pinned_language.as_deref()
+        };
+        let (state, language_code) =
+            run_whisper_full(self.ctx, self.opts, self.window(), language_override)?;
         let n_segments_i32 = state.full_n_segments();
+        if !self.opts.resolved_language().detect_per_window {
+            self.pinned_language =
+                pin_language(self.pinned_language.take(), &language_code, n_segments_i32);
+        }
+        if debug_enabled() {
+            eprintln!(
+                "sawti-debug: window={:.2}s force_flush={force_flush} language={language_code} segments={n_segments_i32}",
+                win_len as f32 / TARGET_SAMPLE_RATE as f32
+            );
+        }
         if n_segments_i32 <= 0 {
             if !force_flush {
                 self.no_progress_runs = self.no_progress_runs.saturating_add(1);
@@ -166,7 +187,14 @@ impl<'a> BufferedSegmentTranscriber<'a> {
                 .get_segment(segment_idx as i32)
                 .with_context(|| format!("whisper segment {segment_idx} was missing"))?;
 
+            let no_speech_probability = whisper_segment.no_speech_probability();
             let mut segment = to_segment(whisper_segment, &language_code)?;
+            if debug_enabled() {
+                eprintln!(
+                    "sawti-debug: segment={segment_idx} no_speech={no_speech_probability:.3} start={:.2}s end={:.2}s text={:?}",
+                    segment.start_seconds, segment.end_seconds, segment.text
+                );
+            }
             apply_time_offset(&mut segment, offset_seconds);
             self.encoder
                 .write_segment(&segment)
@@ -260,5 +288,56 @@ fn apply_time_offset(segment: &mut crate::segments::Segment, offset_seconds: f32
     for token in &mut segment.tokens {
         token.start_seconds += offset_seconds;
         token.end_seconds += offset_seconds;
+    }
+}
+
+/// Keep the first language whisper settled on once a pass produced a segment.
+///
+/// Whisper detects a language per pass, and on a one- or two-second window that detection is
+/// unreliable: a short Arabic clip was detected as Indonesian, Tamil and English on successive
+/// windows. Re-detecting on every window makes the transcript depend on whichever window happened
+/// to be lucky, so the first pass that actually produced text pins the language for the rest of
+/// the stream. `MixedBySegment` opts out and keeps detecting per window.
+fn pin_language(current: Option<String>, detected: &str, segments: i32) -> Option<String> {
+    let undetermined = detected == super::segments::UNDETERMINED_LANGUAGE_CODE;
+    if current.is_some() || segments <= 0 || undetermined {
+        return current;
+    }
+
+    Some(detected.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pins_the_language_of_the_first_pass_that_produced_text() {
+        let pinned = pin_language(None, "ar", 1);
+
+        assert_eq!(pinned.as_deref(), Some("ar"));
+    }
+
+    #[test]
+    fn keeps_the_pinned_language_when_a_later_pass_detects_another_one() {
+        let pinned = pin_language(Some("ar".to_owned()), "en", 2);
+
+        assert_eq!(pinned.as_deref(), Some("ar"));
+    }
+
+    #[test]
+    fn does_not_pin_a_language_from_a_pass_without_segments() {
+        // Regression: short windows produced no text but still reported a detected language, and
+        // pinning it made the rest of the file use the wrong one.
+        let pinned = pin_language(None, "id", 0);
+
+        assert!(pinned.is_none());
+    }
+
+    #[test]
+    fn does_not_pin_an_undetermined_language() {
+        let pinned = pin_language(None, super::super::segments::UNDETERMINED_LANGUAGE_CODE, 1);
+
+        assert!(pinned.is_none());
     }
 }
