@@ -25,7 +25,7 @@ use tracing::{Level, error, info, warn};
 
 mod metrics;
 
-use scribble::{Opts, OutputType, Scribble, WhisperBackend};
+use scribble::{LanguageMode, Opts, OutputType, Scribble, SegmenterConfig, WhisperBackend};
 
 type BodyDataStream = BoxStream<'static, std::result::Result<Bytes, axum::Error>>;
 
@@ -71,6 +71,24 @@ struct TranscribeQuery {
     translate_to_english: Option<bool>,
     #[serde(default)]
     language: Option<String>,
+    /// `ar`, `en`, `mixed` (Arabic + English in one sentence) or `mixed-segment`.
+    #[serde(default, alias = "language_mode")]
+    lang_mode: Option<String>,
+    /// Whisper initial prompt.
+    #[serde(default, alias = "initial_prompt")]
+    prompt: Option<String>,
+    /// Apply RTL protection to Arabic-dominant lines (default: true).
+    #[serde(default)]
+    fix_bidi: Option<bool>,
+    /// Maximum words per subtitle cue (default: 7).
+    #[serde(default)]
+    max_words: Option<usize>,
+    /// Maximum characters per subtitle cue (default: 42).
+    #[serde(default)]
+    max_chars: Option<usize>,
+    /// Maximum cue duration in milliseconds (default: 4000).
+    #[serde(default)]
+    max_duration_ms: Option<u64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -218,20 +236,40 @@ async fn transcribe(
     let output_type = parse_output_type(query.output.as_deref())
         .map_err(|err| AppError::bad_request(err.to_string()))?;
 
+    let language_mode = match query.lang_mode.as_deref() {
+        Some(raw) => Some(
+            raw.parse::<LanguageMode>()
+                .map_err(|err| AppError::bad_request(err.to_string()))?,
+        ),
+        None => None,
+    };
+
+    let defaults = Opts::default();
     let opts = Opts {
         model_key: query.model_key,
         enable_translate_to_english: query.translate_to_english.unwrap_or(false),
         enable_voice_activity_detection: query.enable_vad.unwrap_or(false),
         language: query.language,
+        language_mode,
+        initial_prompt: query.prompt,
+        fix_bidi: query.fix_bidi.unwrap_or(defaults.fix_bidi),
+        resegment_subtitles: defaults.resegment_subtitles,
+        segmenter: SegmenterConfig {
+            max_words_per_line: query
+                .max_words
+                .unwrap_or(defaults.segmenter.max_words_per_line),
+            max_chars_per_line: query
+                .max_chars
+                .unwrap_or(defaults.segmenter.max_chars_per_line),
+            max_duration_ms: query
+                .max_duration_ms
+                .unwrap_or(defaults.segmenter.max_duration_ms),
+        },
         output_type,
-        incremental_min_window_seconds: 1,
-        emit_single_segments: false,
+        ..Opts::default()
     };
 
-    let content_type = match opts.output_type {
-        OutputType::Json => HeaderValue::from_static("application/json; charset=utf-8"),
-        OutputType::Vtt => HeaderValue::from_static("text/vtt; charset=utf-8"),
-    };
+    let content_type = HeaderValue::from_static(opts.output_type.content_type());
 
     let scribble = state.scribble.clone();
     let prefix_stream =
@@ -366,13 +404,9 @@ fn probe_source_and_pick_default_track(
 fn parse_output_type(output: Option<&str>) -> Result<OutputType> {
     match output {
         None => Ok(OutputType::Vtt),
-        Some(raw) => match raw.trim().to_ascii_lowercase().as_str() {
-            "json" => Ok(OutputType::Json),
-            "vtt" => Ok(OutputType::Vtt),
-            other => Err(anyhow!(
-                "unknown output type '{other}' (expected 'json' or 'vtt')"
-            )),
-        },
+        Some(raw) => raw
+            .parse::<OutputType>()
+            .map_err(|err| anyhow!(err.to_string())),
     }
 }
 
