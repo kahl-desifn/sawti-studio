@@ -82,6 +82,19 @@ fn segment_seconds_from_tokens_or_fallback(
     }
 }
 
+/// Split a resolved language into the two values whisper.cpp wants.
+///
+/// whisper.cpp only auto-detects when the language is left unset. Handing it the
+/// literal `"auto"` while detection is on makes it emit no segments at all, so
+/// `"auto"` always maps to `None` here.
+fn language_params(language: &ResolvedLanguage) -> (Option<&str>, bool) {
+    let pinned = language
+        .language
+        .as_deref()
+        .filter(|code| !is_auto_language(code));
+    (pinned, language.detect_per_window)
+}
+
 fn build_full_params<'a>(opts: &Opts, language: &'a ResolvedLanguage) -> FullParams<'a, 'a> {
     let mut params = FullParams::new(SamplingStrategy::BeamSearch {
         beam_size: 5,
@@ -90,8 +103,9 @@ fn build_full_params<'a>(opts: &Opts, language: &'a ResolvedLanguage) -> FullPar
 
     params.set_n_threads(num_cpus::get() as i32);
     params.set_translate(opts.enable_translate_to_english);
-    params.set_language(language.language.as_deref());
-    params.set_detect_language(language.detect_per_window);
+    let (pinned_language, detect_language) = language_params(language);
+    params.set_language(pinned_language);
+    params.set_detect_language(detect_language);
     if let Some(prompt) = language.initial_prompt.as_deref() {
         params.set_initial_prompt(prompt);
     }
@@ -155,6 +169,27 @@ fn detected_language_code(state: &WhisperState) -> String {
 mod tests {
     use super::*;
     use crate::language::LanguageMode;
+
+    #[test]
+    fn auto_language_is_sent_to_whisper_as_null_with_detection() {
+        // Regression: "auto" + detect_language=true makes whisper emit nothing.
+        let language = ResolvedLanguage {
+            language: Some("auto".to_owned()),
+            initial_prompt: None,
+            detect_per_window: true,
+        };
+        assert_eq!(language_params(&language), (None, true));
+    }
+
+    #[test]
+    fn pinned_language_is_sent_unchanged() {
+        let language = ResolvedLanguage {
+            language: Some("ar".to_owned()),
+            initial_prompt: None,
+            detect_per_window: false,
+        };
+        assert_eq!(language_params(&language), (Some("ar"), false));
+    }
 
     #[test]
     fn mixed_code_switch_resolves_to_arabic_with_bilingual_prompt() {
