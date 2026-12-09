@@ -27,6 +27,7 @@ use tracing::{Level, error, info, warn};
 
 mod assets;
 mod browser;
+mod fetch;
 mod jobs;
 mod metrics;
 mod models;
@@ -299,10 +300,29 @@ async fn main() {
 }
 
 async fn run() -> Result<()> {
-    let params = Params::parse();
+    let mut params = Params::parse();
 
     if let Err(err) = metrics::init() {
         warn!(error = ?err, "metrics disabled (init failed)");
+    }
+
+    // A freshly downloaded studio has no models yet. Fetch the defaults before
+    // the engine looks for them, and load from the directory they landed in.
+    // The download client is synchronous, so it runs off the async workers.
+    if params.model_paths.is_empty() {
+        let dir = params.models_dir.clone();
+        let need_vad = params.vad_model_path.is_none();
+
+        let fetched =
+            tokio::task::spawn_blocking(move || fetch::prepare(dir.as_deref(), need_vad)).await;
+
+        match fetched {
+            Ok(Ok(dir)) => params.models_dir = Some(dir),
+            Ok(Err(err)) => {
+                warn!(error = ?err, "could not fetch the default models")
+            }
+            Err(err) => warn!(error = ?err, "model download task failed"),
+        }
     }
 
     let addr: SocketAddr = format!("{}:{}", params.host, params.port)

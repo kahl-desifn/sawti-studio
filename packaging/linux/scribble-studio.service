@@ -1,0 +1,13 @@
+[Unit]
+Description=scribble studio transcription server
+Documentation=https://github.com/kahl-desifn/scribble
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/scribble-studio --no-browser
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=scribble studio
+GenericName=Transcription studio
+Comment=Transcribe audio and video on your machine
+Exec=scribble-studio
+Terminal=true
+Categories=AudioVideo;Audio;Utility;
+Keywords=transcription;subtitle;speech;whisper;audio;
+StartupNotify=false
