@@ -40,4 +40,4 @@ Logs: `journalctl --user -u sawti-studio -f`
 
 ## License
 
-MIT. Source and issues: https://github.com/kahl-desifn/sawti
+MIT. Source and issues: https://github.com/kahl-desifn/sawti-studio

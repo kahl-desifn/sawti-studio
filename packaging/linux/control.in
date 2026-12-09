@@ -6,7 +6,7 @@ Section: sound
 Priority: optional
 Depends: libc6 (>= 2.35), libgomp1, libstdc++6, ca-certificates
 Recommends: xdg-utils
-Homepage: https://github.com/kahl-desifn/sawti
+Homepage: https://github.com/kahl-desifn/sawti-studio
 Description: Local speech-to-text studio for audio and video
  sawti studio turns audio and video files into transcripts and
  subtitles with Whisper, entirely on your machine.
