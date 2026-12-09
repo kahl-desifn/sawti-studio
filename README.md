@@ -195,6 +195,61 @@ cargo run --features bin-scribble-server --bin scribble-server -- \
   --port 8080
 ```
 
+### Open the studio UI
+
+The server also serves a self-contained transcription studio. The HTML, CSS and JS are compiled into the binary with `include_str!`, so a released executable needs no `static/` folder next to it.
+
+```bash
+scribble-server --models-dir ./models
+```
+
+Then open <http://127.0.0.1:8080> (the server opens it for you unless you pass `--no-browser`).
+
+From the UI you can:
+
+- drag and drop a video or audio file (mp4, mkv, webm, mp3, wav, m4a, flac)
+- choose the language mode (Arabic, English, mixed in one sentence, mixed by segment), the model, an initial prompt, cue sizing and BiDi protection
+- follow a background job with live progress while the page stays responsive
+- review the transcript beside the player: click a cue to seek, the current cue highlights during playback, and cue text and timings are editable inline
+- download SRT, VTT, JSON or TXT with your edits applied
+
+### Portable models directory
+
+`--model` and `--vad-model` are optional. When they are left out, the server looks for `*.bin` models in:
+
+1. `--models-dir`, when you pass one
+2. `models/` next to the executable
+3. `models/` under the working directory
+
+Silero VAD weights (any file whose name contains `silero` or `vad`) are used as the VAD model; every other `.bin` is offered as a Whisper model. That is what makes the Windows zip portable: unzip, drop the models into `models/`, run the exe.
+
+If no model is found the server still starts, and the UI shows a setup banner naming the folder it searched instead of failing at startup.
+
+### Server flags
+
+| flag | default | meaning |
+| --- | --- | --- |
+| `--model` | discovered | whisper model file(s) |
+| `--vad-model` | discovered | Silero VAD model |
+| `--models-dir` | next to the exe, then the working directory | where to look for models |
+| `--host` / `--port` | `127.0.0.1` / `8080` | bind address |
+| `--max-bytes` | 100 MiB | upload limit |
+| `--max-jobs` | 1 | transcriptions running at the same time |
+| `--no-browser` | off | do not open the UI on startup |
+
+### Studio API
+
+| endpoint | purpose |
+| --- | --- |
+| `GET /api/status` | engine readiness, models, upload limit |
+| `POST /api/jobs` | multipart upload (`file` plus settings) and returns a job |
+| `GET /api/jobs/{id}` | job state, stage and progress |
+| `GET /api/jobs/{id}/cues` | cues with start, end, text and language |
+| `DELETE /api/jobs/{id}` | drop a job and its upload |
+| `POST /api/export/{srt,vtt,json,txt}` | render edited cues through the same encoders the CLI uses |
+
+`POST /transcribe` and `GET /models` stay available for the streaming HTTP API.
+
 ### Transcribe via HTTP (multipart upload)
 
 ```bash
@@ -287,6 +342,24 @@ cargo run --features bin-scribble-cli --bin scribble-cli -- \
   --output-type vtt \
   > transcript.vtt
 ```
+
+### Language modes, cue sizing and SRT
+
+```bash
+cargo run --features bin-scribble-cli --bin scribble-cli -- \
+  --model ./models/ggml-large-v3-turbo.bin \
+  --vad-model ./models/ggml-silero-v6.2.0.bin \
+  --input ./interview.mp4 \
+  --lang-mode mixed \
+  --prompt "Egyptian Arabic, technical terms: GitHub, Docker, Kubernetes" \
+  --max-words 6 --max-chars 38 --max-duration-ms 3500 \
+  --format srt > interview.srt
+```
+
+- `--lang-mode ar` pins Arabic, `en` pins English, `mixed` keeps Arabic detection with a bilingual prompt so Latin words stay in Latin script, and `mixed-segment` auto-detects the language per segment.
+- `--format` is an alias of `--output-type`; `srt`, `vtt`, `json` and `txt` are supported.
+- Cue re-segmentation defaults to 7 words, 42 characters and 4000 ms per cue; `--no-resegment` keeps the raw ASR segments.
+- Arabic-dominant lines that mix in Latin letters or digits get a Right-to-Left Mark so Premiere Pro, CapCut and VLC keep the reading order. `--no-fix-bidi` turns that off; `--fix-bidi` states the default explicitly.
 
 ## Library usage
 
