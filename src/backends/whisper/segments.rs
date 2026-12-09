@@ -142,12 +142,12 @@ fn build_full_params<'a>(
 ///
 /// `language_override` pins a language that an earlier pass settled on, so a short window cannot
 /// re-detect it as something else.
-pub(super) fn run_whisper_full<'a>(
+pub(super) fn run_whisper_full(
     ctx: &WhisperContext,
     opts: &Opts,
     samples: &[f32],
     language_override: Option<&str>,
-    vad_model_path: Option<&'a str>,
+    vad_model_path: Option<&str>,
 ) -> Result<(WhisperState, String)> {
     let mut language = opts.resolved_language();
     if let Some(pinned) = language_override {
