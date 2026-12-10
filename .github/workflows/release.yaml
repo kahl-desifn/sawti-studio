@@ -25,7 +25,24 @@ jobs:
       }}
     runs-on: ubuntu-latest
     steps:
+      # The bump PR needs a PAT, because a PR opened with the default token does
+      # not trigger CI. Without the secret the job used to fail on every merged
+      # PR, which showed up as a red X in the repository. Skip cleanly instead.
+      - name: Check for the release token
+        id: token
+        shell: bash
+        env:
+          RELEASE_PR_TOKEN: ${{ secrets.RELEASE_PR_TOKEN }}
+        run: |
+          if [ -z "${RELEASE_PR_TOKEN}" ]; then
+            echo "RELEASE_PR_TOKEN is not set; skipping the release bump PR."
+            echo "has_token=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_token=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout (full history)
+        if: steps.token.outputs.has_token == 'true'
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
@@ -34,6 +51,7 @@ jobs:
 
       - name: Decide bump from PR labels (via API)
         id: decide
+        if: steps.token.outputs.has_token == 'true'
         shell: bash
         env:
           # IMPORTANT: use a PAT so API/PR actions are attributed to a real actor
@@ -69,28 +87,28 @@ jobs:
           echo "bump=$bump" >> "$GITHUB_OUTPUT"
 
       - name: Stop (no label)
-        if: steps.decide.outputs.do_release != 'true'
+        if: steps.token.outputs.has_token == 'true' && steps.decide.outputs.do_release != 'true'
         run: echo "No major/minor/patch label found; skipping."
 
       - name: Install Rust
-        if: steps.decide.outputs.do_release == 'true'
+        if: steps.token.outputs.has_token == 'true' && steps.decide.outputs.do_release == 'true'
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cargo cache
-        if: steps.decide.outputs.do_release == 'true'
+        if: steps.token.outputs.has_token == 'true' && steps.decide.outputs.do_release == 'true'
         uses: Swatinem/rust-cache@v2
 
       - name: Install cargo-edit
-        if: steps.decide.outputs.do_release == 'true'
+        if: steps.token.outputs.has_token == 'true' && steps.decide.outputs.do_release == 'true'
         run: cargo install cargo-edit --locked
 
       - name: Bump version
-        if: steps.decide.outputs.do_release == 'true'
+        if: steps.token.outputs.has_token == 'true' && steps.decide.outputs.do_release == 'true'
         run: cargo set-version --bump ${{ steps.decide.outputs.bump }}
 
       - name: Read version
         id: version
-        if: steps.decide.outputs.do_release == 'true'
+        if: steps.token.outputs.has_token == 'true' && steps.decide.outputs.do_release == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -100,7 +118,7 @@ jobs:
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
 
       - name: Commit + open PR (unique branch name; no direct push to main)
-        if: steps.decide.outputs.do_release == 'true'
+        if: steps.token.outputs.has_token == 'true' && steps.decide.outputs.do_release == 'true'
         shell: bash
         env:
           # IMPORTANT: PAT so bump PR triggers CI workflows
