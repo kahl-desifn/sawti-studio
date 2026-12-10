@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ar" dir="rtl">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -15,13 +15,14 @@
         <span class="brand-name">sawti</span>
         <span class="brand-sub">studio</span>
       </div>
-      <span id="engine-pill" class="pill pill-wait">checking engine…</span>
+      <span id="engine-pill" class="pill pill-wait" data-i18n="pill.checking">checking engine…</span>
+      <button id="ui-lang" class="button ghost lang-toggle" type="button" aria-label="Change interface language">EN</button>
     </header>
 
     <main class="shell">
       <section id="setup-banner" class="banner hidden" aria-live="polite">
-        <h2>Add a model to get started</h2>
-        <p id="setup-error" class="banner-error"></p>
+        <h2 data-i18n="setup.title">Add a model to get started</h2>
+        <p id="setup-error" class="banner-error" dir="auto"></p>
         <p>
           Put a whisper model (<code>ggml-*.bin</code>) and the Silero VAD model
           (<code>ggml-silero-*.bin</code>) in the models folder, then restart the server.
@@ -37,20 +38,20 @@
         <div class="step">
           <div class="step-head">
             <span class="step-num">1</span>
-            <h2>Upload</h2>
+            <h2 data-i18n="step.upload">Upload</h2>
           </div>
 
           <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="Choose a media file">
             <input id="file-input" type="file" accept="video/*,audio/*,.mkv,.mp4,.webm,.mp3,.wav,.m4a,.flac,.ogg" hidden />
             <div class="drop-inner">
               <span class="drop-icon" aria-hidden="true">↑</span>
-              <p class="drop-title">Drop a video or audio file</p>
-              <p class="drop-hint">mp4 · mkv · webm · mp3 · wav · m4a · flac</p>
+              <p class="drop-title" data-i18n="drop.title">Drop a video or audio file</p>
+              <p class="drop-hint" dir="ltr">mp4 · mkv · webm · mp3 · wav · m4a · flac</p>
             </div>
             <div id="file-chip" class="file-chip hidden">
               <span class="file-chip-name"></span>
               <span class="file-chip-size"></span>
-              <span class="file-chip-action">change</span>
+              <span class="file-chip-action" data-i18n="drop.change">change</span>
             </div>
           </div>
         </div>
@@ -58,25 +59,25 @@
         <div class="step">
           <div class="step-head">
             <span class="step-num">2</span>
-            <h2>Language</h2>
+            <h2 data-i18n="step.language">Language</h2>
           </div>
 
           <div id="lang-mode" class="segmented" role="radiogroup" aria-label="Language mode">
             <label>
               <input type="radio" name="lang-mode" value="arabic" />
-              <span>Arabic</span>
+              <span data-i18n="lang.arabic">Arabic</span>
             </label>
             <label>
               <input type="radio" name="lang-mode" value="english" />
-              <span>English</span>
+              <span data-i18n="lang.english">English</span>
             </label>
             <label>
               <input type="radio" name="lang-mode" value="mixed" />
-              <span>Mixed <em>same sentence</em></span>
+              <span data-i18n-html="lang.mixed">Mixed <em>same sentence</em></span>
             </label>
             <label>
               <input type="radio" name="lang-mode" value="mixed-segment" checked />
-              <span>Auto <em>per segment</em></span>
+              <span data-i18n-html="lang.auto">Auto <em>per segment</em></span>
             </label>
           </div>
         </div>
@@ -84,56 +85,56 @@
         <div class="step step-run">
           <div class="step-head">
             <span class="step-num">3</span>
-            <h2>Transcribe</h2>
+            <h2 data-i18n="step.transcribe">Transcribe</h2>
           </div>
 
           <div class="run-row">
-            <button id="transcribe" class="button primary" disabled>Transcribe</button>
+            <button id="transcribe" class="button primary" disabled data-i18n="action.transcribe">Transcribe</button>
             <div class="progress-wrap">
               <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
-              <span id="progress-label" class="progress-label">idle</span>
+              <span id="progress-label" class="progress-label" data-i18n="progress.idle">idle</span>
             </div>
           </div>
         </div>
 
         <details class="advanced">
           <summary>
-            <span>Advanced settings</span>
-            <span class="summary-hint">model · prompt · cue size · BiDi · VAD</span>
+            <span data-i18n="adv.title">Advanced settings</span>
+            <span class="summary-hint" data-i18n="adv.hint">model · prompt · cue size · BiDi · VAD</span>
           </summary>
 
           <div class="advanced-grid">
             <label class="field">
-              <span>Model</span>
+              <span data-i18n="field.model">Model</span>
               <select id="model-key">
                 <option value="">default</option>
               </select>
-              <em id="model-hint">balanced is the default; accurate is about 5x slower.</em>
+              <em id="model-hint" data-i18n="model.defaultHint">balanced is the default; accurate is about 5x slower.</em>
             </label>
 
             <label class="field">
-              <span>Max words per line</span>
+              <span data-i18n="field.maxWords">Max words per line</span>
               <input id="max-words" type="number" min="1" max="40" value="7" />
             </label>
 
             <label class="field">
-              <span>Max characters per line</span>
+              <span data-i18n="field.maxChars">Max characters per line</span>
               <input id="max-chars" type="number" min="1" max="200" value="42" />
             </label>
 
             <label class="field field-wide">
-              <span>Initial prompt <em>optional</em></span>
+              <span data-i18n-html="field.prompt">Initial prompt <em>optional</em></span>
               <textarea id="prompt" rows="2" placeholder="Egyptian Arabic dialect, technical terms: GitHub, Docker, Kubernetes…"></textarea>
             </label>
 
             <div class="toggles">
               <label class="toggle">
                 <input id="fix-bidi" type="checkbox" checked />
-                <span>Fix Arabic/English BiDi</span>
+                <span data-i18n="field.bidi">Fix Arabic/English BiDi</span>
               </label>
               <label class="toggle">
                 <input id="use-vad" type="checkbox" checked />
-                <span>Voice activity detection</span>
+                <span data-i18n="field.vad">Voice activity detection</span>
               </label>
             </div>
           </div>
@@ -144,14 +145,14 @@
         <div class="card player-card">
           <video id="player" controls playsinline></video>
           <div class="player-meta">
-            <span id="cue-count">0 cues</span>
+            <span id="cue-count">0 سطر</span>
             <span id="media-duration"></span>
           </div>
         </div>
 
         <div class="card transcript-card">
           <div class="transcript-head">
-            <h2>Transcript</h2>
+            <h2 data-i18n="transcript.title">Transcript</h2>
             <div class="downloads">
               <button class="button ghost" data-format="srt">SRT</button>
               <button class="button ghost" data-format="vtt">VTT</button>
@@ -159,7 +160,7 @@
               <button class="button ghost" data-format="txt">TXT</button>
             </div>
           </div>
-          <p class="transcript-hint">Click a cue to seek · edit text or timings inline · downloads include your edits</p>
+          <p class="transcript-hint" data-i18n="transcript.hint">Click a cue to seek · edit text or timings inline · downloads include your edits</p>
           <div id="transcript" class="transcript"></div>
         </div>
       </section>

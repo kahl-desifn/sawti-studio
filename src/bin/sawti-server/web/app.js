@@ -72,6 +72,137 @@ function currentLangMode() {
   return checked ? checked.value : 'mixed-segment';
 }
 
+// ── interface language ───────────────────────────────────────────────────
+//
+// The studio ships in Arabic first, because that is who reads it, with an
+// English switch for everyone else. `dir` follows the language, so the whole
+// layout mirrors instead of just the text.
+
+const STRINGS = {
+  ar: {
+    'pill.checking': 'جارٍ فحص المحرك…',
+    'pill.unreachable': 'المحرك غير متاح',
+    'pill.ready': '{count} موديل جاهز',
+    'pill.noModels': 'لا يوجد موديل',
+    'setup.title': 'أضف موديلاً للبدء',
+    'setup.folder': 'مجلد الموديلات',
+    'step.upload': 'الرفع',
+    'drop.title': 'اسحب ملف فيديو أو صوت هنا',
+    'drop.change': 'تغيير',
+    'step.language': 'اللغة',
+    'lang.arabic': 'عربي',
+    'lang.english': 'إنجليزي',
+    'lang.mixed': 'مختلط <em>في نفس الجملة</em>',
+    'lang.auto': 'تلقائي <em>لكل مقطع</em>',
+    'step.transcribe': 'النسخ',
+    'action.transcribe': 'ابدأ النسخ',
+    'progress.idle': 'جاهز',
+    'progress.queued': 'في الانتظار',
+    'progress.uploading': 'جارٍ الرفع',
+    'progress.left': 'باقي {time}',
+    'adv.title': 'إعدادات متقدمة',
+    'adv.hint': 'الموديل · البرومبت · حجم السطر · BiDi · VAD',
+    'field.model': 'الموديل',
+    'model.defaultHint': 'المتوازن هو الافتراضي؛ الدقيق أبطأ ~5×.',
+    'field.maxWords': 'أقصى عدد كلمات في السطر',
+    'field.maxChars': 'أقصى عدد حروف في السطر',
+    'field.prompt': 'برومبت مبدئي <em>اختياري</em>',
+    'field.bidi': 'إصلاح اتجاه العربي/الإنجليزي',
+    'field.vad': 'كشف الكلام (VAD)',
+    'transcript.title': 'النص',
+    'transcript.hint': 'اضغط على سطر للانتقال · عدّل النص أو التوقيت · التنزيل يشمل تعديلاتك',
+    'cues.count': '{count} سطر',
+    'noModels': 'لا يوجد موديل',
+    'failed': 'فشل: {message}',
+    'stage.transcribing': 'جارٍ النسخ',
+    'stage.decoding': 'جارٍ فك الترميز',
+    'stage.segmenting': 'جارٍ التقسيم',
+    'stage.uploading': 'جارٍ الرفع',
+  },
+  en: {
+    'pill.checking': 'checking engine…',
+    'pill.unreachable': 'engine unreachable',
+    'pill.ready': '{count} models ready',
+    'pill.noModels': 'no models',
+    'setup.title': 'Add a model to get started',
+    'setup.folder': 'models folder',
+    'step.upload': 'Upload',
+    'drop.title': 'Drop a video or audio file',
+    'drop.change': 'change',
+    'step.language': 'Language',
+    'lang.arabic': 'Arabic',
+    'lang.english': 'English',
+    'lang.mixed': 'Mixed <em>same sentence</em>',
+    'lang.auto': 'Auto <em>per segment</em>',
+    'step.transcribe': 'Transcribe',
+    'action.transcribe': 'Transcribe',
+    'progress.idle': 'idle',
+    'progress.queued': 'queued',
+    'progress.uploading': 'uploading',
+    'progress.left': '{time} left',
+    'adv.title': 'Advanced settings',
+    'adv.hint': 'model · prompt · cue size · BiDi · VAD',
+    'field.model': 'Model',
+    'model.defaultHint': 'balanced is the default; accurate is about 5x slower.',
+    'field.maxWords': 'Max words per line',
+    'field.maxChars': 'Max characters per line',
+    'field.prompt': 'Initial prompt <em>optional</em>',
+    'field.bidi': 'Fix Arabic/English BiDi',
+    'field.vad': 'Voice activity detection',
+    'transcript.title': 'Transcript',
+    'transcript.hint': 'Click a cue to seek · edit text or timings inline · downloads include your edits',
+    'cues.count': '{count} cues',
+    'noModels': 'no models found',
+    'failed': 'failed: {message}',
+    'stage.transcribing': 'transcribing',
+    'stage.decoding': 'decoding',
+    'stage.segmenting': 'segmenting',
+    'stage.uploading': 'uploading',
+  },
+};
+
+let uiLanguage = 'ar';
+
+function t(key, vars) {
+  const table = STRINGS[uiLanguage] || STRINGS.en;
+  let text = table[key] !== undefined ? table[key] : (STRINGS.en[key] !== undefined ? STRINGS.en[key] : key);
+  Object.keys(vars || {}).forEach((name) => {
+    text = text.split('{' + name + '}').join(String(vars[name]));
+  });
+  return text;
+}
+
+/// Server stage names are English identifiers; translate the ones we know.
+function stageLabel(stage) {
+  const table = STRINGS[uiLanguage] || STRINGS.en;
+  const key = 'stage.' + String(stage || '').toLowerCase();
+  return table[key] !== undefined ? t(key) : String(stage || '');
+}
+
+function applyLanguage(language) {
+  uiLanguage = language === 'en' ? 'en' : 'ar';
+  const root = document.documentElement;
+  root.lang = uiLanguage;
+  root.dir = uiLanguage === 'ar' ? 'rtl' : 'ltr';
+
+  document.querySelectorAll('[data-i18n]').forEach((node) => {
+    node.textContent = t(node.getAttribute('data-i18n'));
+  });
+  document.querySelectorAll('[data-i18n-html]').forEach((node) => {
+    node.innerHTML = t(node.getAttribute('data-i18n-html'));
+  });
+
+  const toggle = el('ui-lang');
+  if (toggle) toggle.textContent = uiLanguage === 'ar' ? 'EN' : 'ع';
+
+  // The cue counter carries a number, so it is filled here instead of through
+  // data-i18n, which would leave the raw {count} template on screen.
+  const counter = el('cue-count');
+  if (counter) counter.textContent = t('cues.count', { count: state.cues.length });
+
+  updateModelHint();
+}
+
 // ── engine status ─────────────────────────────────────────────────────────
 
 // Model levels shown next to the file name. The wording matches the numbers in
@@ -81,22 +212,30 @@ const MODEL_LEVELS = [
   {
     files: ['ggml-tiny.bin', 'ggml-base.bin'],
     label: 'fast',
+    labelAr: 'سريع',
     hint: 'fast: quickest, and it makes more mistakes, especially in Arabic.',
+    hintAr: 'سريع: الأسرع، وأخطاؤه أكثر، خصوصاً في العربي.',
   },
   {
     files: ['ggml-small.bin'],
     label: 'balanced',
+    labelAr: 'متوازن',
     hint: 'balanced: the default. Clean English and usable Arabic.',
+    hintAr: 'متوازن: الافتراضي. إنجليزي نظيف وعربي مقبول.',
   },
   {
     files: ['ggml-medium.bin'],
     label: 'accurate',
+    labelAr: 'دقيق',
     hint: 'accurate: about 4x slower than balanced, and it is not better at English.',
+    hintAr: 'دقيق: أبطأ ~4× من المتوازن، ومش أحسن في الإنجليزي.',
   },
   {
     files: ['ggml-large-v3-turbo.bin'],
     label: 'accurate',
+    labelAr: 'دقيق',
     hint: 'accurate: about 5x slower than balanced. Best Arabic of the four.',
+    hintAr: 'دقيق: أبطأ ~5× من المتوازن. أحسن عربي في الأربعة.',
   },
 ];
 
@@ -104,9 +243,17 @@ function modelLevel(name) {
   return MODEL_LEVELS.find((level) => level.files.includes(name)) || null;
 }
 
+function levelLabel(level) {
+  return uiLanguage === 'ar' ? level.labelAr : level.label;
+}
+
+function levelHint(level) {
+  return uiLanguage === 'ar' ? level.hintAr : level.hint;
+}
+
 function modelOptionLabel(name) {
   const level = modelLevel(name);
-  return level ? name + ' — ' + level.label : name;
+  return level ? name + ' — ' + levelLabel(level) : name;
 }
 
 // Settings survive a reload. Everything here is local to the browser: the
@@ -129,6 +276,7 @@ function writeSettings() {
     'model-key': el('model-key').value,
     'fix-bidi': el('fix-bidi').checked,
     'use-vad': el('use-vad').checked,
+    'ui-lang': uiLanguage,
   };
   try {
     window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(data));
@@ -162,9 +310,7 @@ function updateModelHint() {
 
   const select = el('model-key');
   const level = select && select.value ? modelLevel(select.value) : null;
-  hint.textContent = level
-    ? level.hint
-    : 'balanced is the default; accurate is about 5x slower.';
+  hint.textContent = level ? levelHint(level) : t('model.defaultHint');
 }
 
 async function refreshStatus() {
@@ -172,7 +318,7 @@ async function refreshStatus() {
     const res = await fetch('/api/status');
     state.status = await res.json();
   } catch (err) {
-    setPill('engine unreachable', 'pill-warn');
+    setPill(t('pill.unreachable'), 'pill-warn');
     showSetup('Could not reach the server: ' + err);
     return;
   }
@@ -184,7 +330,7 @@ async function refreshStatus() {
   if (models.length === 0) {
     const option = document.createElement('option');
     option.value = '';
-    option.textContent = 'no models found';
+    option.textContent = t('noModels');
     el('model-key').appendChild(option);
   } else {
     models.forEach((name) => {
@@ -200,13 +346,13 @@ async function refreshStatus() {
   updateModelHint();
 
   if (status.ready) {
-    setPill(models.length + ' model' + (models.length === 1 ? '' : 's') + ' ready', 'pill-ok');
+    setPill(t('pill.ready', { count: models.length }), 'pill-ok');
     el('setup-banner').classList.add('hidden');
     el('use-vad').disabled = !status.vad_available;
     if (!status.vad_available) el('use-vad').checked = false;
     else if (readSettings()['use-vad'] === true) el('use-vad').checked = true;
   } else {
-    setPill('no models', 'pill-warn');
+    setPill(t('pill.noModels'), 'pill-warn');
     showSetup(status.error || 'No whisper model found.');
     el('models-dir').textContent = status.models_dir || './models';
   }
@@ -251,7 +397,7 @@ function setFile(file) {
     .querySelector('.player-card')
     .classList.toggle('audio-only', Boolean(file.type && file.type.startsWith('audio/')));
 
-  el('cue-count').textContent = '0 cues';
+  el('cue-count').textContent = t('cues.count', { count: 0 });
   el('media-duration').textContent = '';
   renderTranscript([]);
   setProgress(0, 'ready');
@@ -290,14 +436,14 @@ function failJob(message) {
   setBusy(false);
   setProgress(0, 'failed');
   el('progress-label').title = message || '';
-  el('progress-label').textContent = 'failed: ' + (message || 'unknown error');
+  el('progress-label').textContent = t('failed', { message: message || 'unknown error' });
 }
 
 function startJob() {
   if (!state.file || state.busy) return;
 
   setBusy(true);
-  setProgress(0, 'uploading');
+  setProgress(0, t('progress.uploading'));
 
   const form = new FormData();
   form.append('file', state.file, state.file.name);
@@ -332,7 +478,7 @@ function startJob() {
     }
 
     state.jobId = payload.id;
-    setProgress(0, 'queued', true);
+    setProgress(0, t('progress.queued'), true);
     pollJob();
   };
 
@@ -372,7 +518,7 @@ function pollJob() {
     if (job.state === 'done') {
       clearInterval(state.poll);
       state.poll = null;
-      setProgress(1, job.cue_count + ' cues · ' + Math.round(job.elapsed_seconds) + 's');
+      setProgress(1, t('cues.count', { count: job.cue_count }) + ' · ' + Math.round(job.elapsed_seconds) + 's');
       setBusy(false);
       loadCues();
       el('studio').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -388,10 +534,11 @@ function pollJob() {
 
 /// "transcribing 42% · 1:20 left", so the wait has a size.
 function progressLabel(job) {
-  if (job.state === 'queued') return 'queued';
+  if (job.state === 'queued') return t('progress.queued');
   const percent = Math.round((Number(job.progress) || 0) * 100);
   const left = estimateRemaining(job);
-  return job.stage + ' ' + percent + '%' + (left ? ' · ' + left + ' left' : '');
+  const suffix = left ? ' · ' + t('progress.left', { time: left }) : '';
+  return stageLabel(job.stage) + ' ' + percent + '%' + suffix;
 }
 
 function estimateRemaining(job) {
@@ -415,7 +562,6 @@ async function loadCues() {
 
     state.cues = payload.cues || [];
     state.duration = payload.duration_seconds || state.duration;
-    el('cue-count').textContent = state.cues.length + ' cues';
     if (state.duration > 0) el('media-duration').textContent = formatClock(state.duration);
     renderTranscript(state.cues);
   } catch (err) {
@@ -428,6 +574,7 @@ async function loadCues() {
 function renderTranscript(cues) {
   const host = el('transcript');
   host.innerHTML = '';
+  el('cue-count').textContent = t('cues.count', { count: cues.length });
 
   if (!cues.length) {
     const empty = document.createElement('p');
@@ -652,6 +799,15 @@ function wire() {
   });
 
   restoreTextSettings();
+
+  const toggle = el('ui-lang');
+  if (toggle) {
+    toggle.addEventListener('click', () => {
+      applyLanguage(uiLanguage === 'ar' ? 'en' : 'ar');
+      writeSettings();
+    });
+  }
+  applyLanguage(readSettings()['ui-lang'] || 'ar');
   ['prompt', 'max-words', 'max-chars'].forEach((id) => {
     el(id).addEventListener('input', writeSettings);
   });

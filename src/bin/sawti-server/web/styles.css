@@ -741,3 +741,35 @@ body {
   font-size: 13px;
   color: var(--text-faint);
 }
+
+/* The interface mirrors with the language. Logical properties keep both
+   directions correct instead of patching one rule at a time. */
+.summary-hint {
+  margin-inline-start: auto;
+  margin-left: 0;
+}
+
+.transcript {
+  padding-inline-end: 4px;
+  padding-right: 0;
+}
+
+.lang-toggle {
+  margin-inline-start: 8px;
+  padding: 4px 10px;
+  min-width: 40px;
+  font-size: 12px;
+}
+
+[dir="rtl"] .progress-label,
+[dir="rtl"] .summary-hint,
+[dir="rtl"] .transcript-hint,
+[dir="rtl"] .drop-hint,
+[dir="rtl"] .field em {
+  text-align: right;
+}
+
+[dir="rtl"] .step-head h2,
+[dir="rtl"] .field > span {
+  text-align: right;
+}
