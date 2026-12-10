@@ -109,6 +109,53 @@ function modelOptionLabel(name) {
   return level ? name + ' — ' + level.label : name;
 }
 
+// Settings survive a reload. Everything here is local to the browser: the
+// server keeps no per-user state, so the studio reopens the way you left it.
+const SETTINGS_KEY = 'sawti.settings.v1';
+
+function readSettings() {
+  try {
+    return JSON.parse(window.localStorage.getItem(SETTINGS_KEY) || '{}') || {};
+  } catch (err) {
+    return {};
+  }
+}
+
+function writeSettings() {
+  const data = {
+    prompt: el('prompt').value,
+    'max-words': el('max-words').value,
+    'max-chars': el('max-chars').value,
+    'model-key': el('model-key').value,
+    'fix-bidi': el('fix-bidi').checked,
+    'use-vad': el('use-vad').checked,
+  };
+  try {
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(data));
+  } catch (err) {
+    // Private mode or a full quota: the studio still works, it just forgets.
+  }
+}
+
+/// Restore the text fields that exist before the model list arrives.
+function restoreTextSettings() {
+  const saved = readSettings();
+  if (typeof saved.prompt === 'string') el('prompt').value = saved.prompt;
+  if (saved['max-words']) el('max-words').value = saved['max-words'];
+  if (saved['max-chars']) el('max-chars').value = saved['max-chars'];
+  if (typeof saved['fix-bidi'] === 'boolean') el('fix-bidi').checked = saved['fix-bidi'];
+  return saved;
+}
+
+/// Pick the saved model when it is installed, otherwise the server default.
+function restoreModelSetting(saved) {
+  const select = el('model-key');
+  const wanted = saved && saved['model-key'];
+  if (!wanted) return;
+  const has = Array.prototype.some.call(select.options, (option) => option.value === wanted);
+  if (has) select.value = wanted;
+}
+
 function updateModelHint() {
   const hint = el('model-hint');
   if (!hint) return;
@@ -149,6 +196,7 @@ async function refreshStatus() {
     });
   }
 
+  restoreModelSetting(readSettings());
   updateModelHint();
 
   if (status.ready) {
@@ -156,6 +204,7 @@ async function refreshStatus() {
     el('setup-banner').classList.add('hidden');
     el('use-vad').disabled = !status.vad_available;
     if (!status.vad_available) el('use-vad').checked = false;
+    else if (readSettings()['use-vad'] === true) el('use-vad').checked = true;
   } else {
     setPill('no models', 'pill-warn');
     showSetup(status.error || 'No whisper model found.');
@@ -330,13 +379,29 @@ function pollJob() {
       return;
     }
 
-    const percent = Math.round(job.progress * 100);
-    const label = job.state === 'queued' ? 'queued' : job.stage + ' ' + percent + '%';
-    setProgress(job.progress, label, job.progress <= 0);
+    setProgress(job.progress, progressLabel(job), job.progress <= 0);
   };
 
   tick();
   state.poll = setInterval(tick, 800);
+}
+
+/// "transcribing 42% · 1:20 left", so the wait has a size.
+function progressLabel(job) {
+  if (job.state === 'queued') return 'queued';
+  const percent = Math.round((Number(job.progress) || 0) * 100);
+  const left = estimateRemaining(job);
+  return job.stage + ' ' + percent + '%' + (left ? ' · ' + left + ' left' : '');
+}
+
+function estimateRemaining(job) {
+  const progress = Number(job.progress) || 0;
+  const elapsed = Number(job.elapsed_seconds) || 0;
+  // Below a few percent the rate is mostly upload noise, so no estimate.
+  if (progress < 0.05 || elapsed < 2) return '';
+  const remaining = (elapsed / progress) * (1 - progress);
+  if (!Number.isFinite(remaining) || remaining <= 0) return '';
+  return formatClock(remaining);
 }
 
 async function loadCues() {
@@ -581,7 +646,18 @@ function wire() {
   document.addEventListener('drop', (event) => event.preventDefault());
 
   el('transcribe').addEventListener('click', startJob);
-  el('model-key').addEventListener('change', updateModelHint);
+  el('model-key').addEventListener('change', () => {
+    updateModelHint();
+    writeSettings();
+  });
+
+  restoreTextSettings();
+  ['prompt', 'max-words', 'max-chars'].forEach((id) => {
+    el(id).addEventListener('input', writeSettings);
+  });
+  ['fix-bidi', 'use-vad'].forEach((id) => {
+    el(id).addEventListener('change', writeSettings);
+  });
   el('player').addEventListener('timeupdate', syncHighlight);
   el('player').addEventListener('seeked', syncHighlight);
   el('player').addEventListener('loadedmetadata', () => {
