@@ -10,6 +10,10 @@ on:
         description: "Existing tag to publish (e.g. v0.1.1)"
         required: true
         default: "v0.1.1"
+      draft:
+        description: "Create the release as a draft, so nothing is public until it is published"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -230,7 +234,7 @@ jobs:
         with:
           tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           name: sawti ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-          draft: false
+          draft: ${{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}
           prerelease: false
           body_path: dist/release-notes.md
           files: |
