@@ -31,6 +31,7 @@ pub(crate) struct BufferedSegmentTranscriber<'a> {
     ctx: &'a WhisperContext,
     opts: &'a Opts,
     encoder: &'a mut dyn SegmentEncoder,
+    vad_model_path: Option<&'a str>,
 
     min_window_samples: usize,
     max_window_samples: usize,
@@ -54,6 +55,7 @@ impl<'a> BufferedSegmentTranscriber<'a> {
         ctx: &'a WhisperContext,
         opts: &'a Opts,
         encoder: &'a mut dyn SegmentEncoder,
+        vad_model_path: Option<&'a str>,
     ) -> Self {
         let min_window_seconds = opts.incremental_min_window_seconds.max(1);
         let min_window_samples = TARGET_SAMPLE_RATE as usize * min_window_seconds;
@@ -62,6 +64,7 @@ impl<'a> BufferedSegmentTranscriber<'a> {
             ctx,
             opts,
             encoder,
+            vad_model_path,
             min_window_samples,
             max_window_samples,
             next_infer_at_samples: min_window_samples,
@@ -126,8 +129,13 @@ impl<'a> BufferedSegmentTranscriber<'a> {
         } else {
             self.pinned_language.as_deref()
         };
-        let (state, language_code) =
-            run_whisper_full(self.ctx, self.opts, self.window(), language_override)?;
+        let (state, language_code) = run_whisper_full(
+            self.ctx,
+            self.opts,
+            self.window(),
+            language_override,
+            self.vad_model_path,
+        )?;
         let n_segments_i32 = state.full_n_segments();
         if !self.opts.resolved_language().detect_per_window {
             self.pinned_language =

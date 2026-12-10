@@ -156,9 +156,17 @@ struct Params {
     #[arg(long = "no-resegment", default_value_t = false)]
     pub no_resegment: bool,
 
-    /// Enable voice activity detection (VAD).
+    /// Enable voice activity detection (VAD). Kept for compatibility: VAD is on by default.
     #[arg(long = "enable-vad", default_value_t = false)]
     pub enable_voice_activity_detection: bool,
+
+    /// Disable voice activity detection. VAD is on by default, matching the server.
+    #[arg(
+        long = "no-vad",
+        default_value_t = false,
+        conflicts_with = "enable_voice_activity_detection"
+    )]
+    pub no_vad: bool,
 
     /// Translate speech to English.
     #[arg(

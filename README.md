@@ -128,7 +128,8 @@ The flags you will reach for most:
 | `--lang-mode` | `ar`, `en`, `mixed` or `mixed-segment` |
 | `-l, --language` | pin the language; auto-detected when omitted |
 | `--prompt` | initial prompt (names, technical terms) |
-| `--enable-vad` | skip silence |
+| `--enable-vad` | skip silence (VAD is on by default) |
+| `--no-vad` | turn voice activity detection off |
 | `-t, --enable-translation-to-english` | translate the transcript to English |
 | `--max-words`, `--max-chars`, `--max-duration-ms` | cue re-segmentation (defaults 7 / 42 / 4000) |
 | `--no-resegment` | keep the raw ASR segments |
