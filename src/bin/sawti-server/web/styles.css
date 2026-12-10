@@ -665,6 +665,13 @@ body {
 }
 
 .cue {
+  /* Two columns: the number and the timings in the first one, the text in the
+     second. The first column sits on the inline-start side, so it leads from
+     the right in Arabic and from the left in English. */
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   padding: 8px 10px;
@@ -685,7 +692,6 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 3px;
 }
 
 .cue-index {
@@ -721,6 +727,7 @@ body {
 
 .cue-text {
   padding: 2px 6px;
+  text-align: start;
   border-radius: 7px;
   font-size: 15px;
   line-height: 1.6;
